@@ -1,0 +1,27 @@
+.env
+.env.*
+!.env.example
+ocr_text.txt
+node_modules/
+scratch/
+data/
+*.log
+dist/
+backup/
+
+# Safety net: secrets / databases / packages anywhere in the tree
+*.db
+*.db-shm
+*.db-wal
+*.db.bak*
+.auth_secret
+*.zip
+runtime/
+
+# Guide documents / personal editor config are kept out of the repo
+Sup_Doc/
+
+# Vendor certificates / source PDFs: confidential, never in git (served only after login)
+lmtc/
+Source_PDF/
+*.pdf
