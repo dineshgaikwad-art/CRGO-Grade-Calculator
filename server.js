@@ -6,8 +6,6 @@ const crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
 
 const ROOT = __dirname;
-const DATA_DIR = path.join(ROOT, 'data');
-if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
 // Load .env file if present (no external dependencies required)
 function loadEnvFile() {
@@ -27,6 +25,11 @@ function loadEnvFile() {
   }
 }
 loadEnvFile();
+
+// Database folder and certificate folder: inside the app by default; on a cloud host point
+// them at persistent storage (e.g. DATA_DIR=/home/data, CERT_DIR=/home/data/lmtc).
+const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(ROOT, 'data'));
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
 function envInt(name, def) {
   const v = parseInt(process.env[name], 10);
@@ -50,6 +53,9 @@ const AI_TIMEOUT_MS = envInt('AI_TIMEOUT_SECONDS', 90) * 1000;
 const TRUST_PROXY = envFlag('TRUST_PROXY', false);          // set when behind a reverse proxy / load balancer
 const FORCE_HTTPS = envFlag('FORCE_HTTPS', false);          // redirect http -> https (needs TRUST_PROXY)
 const CSP_MODE = String(process.env.CSP_MODE || 'enforce').trim().toLowerCase(); // enforce | report | off
+// WAL is fastest on a local disk; use DELETE when the database sits on a network share
+const SQLITE_JOURNAL_MODE = ['WAL', 'DELETE', 'TRUNCATE'].includes(String(process.env.SQLITE_JOURNAL_MODE || '').toUpperCase())
+  ? String(process.env.SQLITE_JOURNAL_MODE).toUpperCase() : 'WAL';
 
 const mimeTypes = {
   '.html': 'text/html; charset=utf-8',
@@ -98,7 +104,11 @@ function setSecurityHeaders(req, res) {
 // ── CLIENT IP ────────────────────────────────────────────────────────
 function clientIp(req) {
   if (TRUST_PROXY) {
-    const fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    let fwd = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    // some proxies add the client port: "1.2.3.4:5678" or "[2001:db8::1]:5678"
+    const v4 = fwd.match(/^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/);
+    const v6 = fwd.match(/^\[([0-9a-fA-F:.]+)\](?::\d+)?$/);
+    if (v4) fwd = v4[1]; else if (v6) fwd = v6[1];
     if (fwd) return fwd.slice(0, 64);
   }
   return String((req.socket && req.socket.remoteAddress) || '').slice(0, 64);
@@ -392,7 +402,7 @@ function isPublicFile(relPath) {
 
 // ── VENDOR CERTIFICATES (LOGIN REQUIRED) ─────────────────────────────
 // PDFs in ./lmtc are served only through GET /api/cert/<name>.pdf to logged-in users.
-const CERT_DIR = path.join(ROOT, 'lmtc');
+const CERT_DIR = path.resolve(process.env.CERT_DIR || path.join(ROOT, 'lmtc'));
 
 function certPath(name) {
   // plain file name only: letters, digits, _ - . and space; must end in .pdf; no "..", no hidden files
@@ -403,8 +413,8 @@ function certPath(name) {
 // ── SQLITE DATABASE (USERS, LOGIN LOGS, CALCULATIONS, AUDIT) ─────────
 const dbPath = path.join(DATA_DIR, 'kryfs.db');
 const db = new DatabaseSync(dbPath);
+db.exec(`PRAGMA journal_mode = ${SQLITE_JOURNAL_MODE};`);
 db.exec(`
-  PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
@@ -1054,6 +1064,13 @@ const server = http.createServer(async (req, res) => {
       console.error('  POST /api/extract-diagram error:', err && err.message);
       return sendJson(res, 502, { error: 'AI extraction failed. Please enter the values manually.' });
     }
+  }
+
+  // Health check for hosting platforms / load balancers
+  if (req.method === 'GET' && rawPath === '/healthz') {
+    res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' });
+    res.end('ok');
+    return;
   }
 
   if (rawPath.startsWith('/api/')) {

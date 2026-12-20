@@ -5538,7 +5538,7 @@
         }
       } catch (err) {
         if (error) {
-          error.textContent = 'Server unreachable. Start local server on port 8999.';
+          error.textContent = 'Server unreachable. Check your internet connection and try again.';
           error.style.display = 'block';
         }
       }
@@ -5820,7 +5820,7 @@
           showToast('error', errText);
         }
       } catch (err) {
-        var netErr = 'Server unreachable. Make sure node server.js is running on port 8999.';
+        var netErr = 'Server unreachable. Check your connection and try again.';
         showAdminMsg(netErr, true);
         showToast('error', netErr);
       }
@@ -5925,7 +5925,7 @@
 
     function showInstallGuide() {
       var msg = 'To install on Android:\n' +
-        '1. Open http://localhost:8999/ in Chrome\n' +
+        '1. Open this app link in Chrome\n' +
         '2. Tap the 3-dot menu (top right)\n' +
         '3. Tap "Add to Home Screen"\n' +
         '4. Tap "Add" — app installs like an APK!';
