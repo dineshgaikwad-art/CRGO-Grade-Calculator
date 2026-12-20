@@ -19,17 +19,25 @@
   <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
 
   <!-- External Libraries -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Libraries are pinned and checked with Subresource Integrity (the browser refuses a changed file) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
+    integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"
+    integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
   <!-- Tesseract OCR: primary CDN with auto-fallback -->
   <script>
     function loadTesseract() {
+      var TESSERACT_SRI = 'sha384-llrj4SUC221pVa/E3xKZwmp2zd8q9ReUcs9N37u6A5pQhjiymLsQRg+1AysLVKOZ';
       var s = document.createElement('script');
       s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@4.1.1/dist/tesseract.min.js';
+      s.integrity = TESSERACT_SRI;
+      s.crossOrigin = 'anonymous';
       s.onerror = function () {
         // Fallback to unpkg if jsdelivr fails
         var s2 = document.createElement('script');
         s2.src = 'https://unpkg.com/tesseract.js@4.1.1/dist/tesseract.min.js';
+        s2.integrity = TESSERACT_SRI;
+        s2.crossOrigin = 'anonymous';
         s2.onerror = function () {
           console.warn('Tesseract OCR could not load. Image OCR will be unavailable.');
         };
@@ -1812,7 +1820,7 @@
           </div>
           <div>
             <label style="display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600;">Password</label>
-            <input type="password" id="adm-new-pass" autocomplete="new-password" placeholder="Min 6 chars (blank = keep)" style="width:100%;background:rgba(10,14,26,0.9);border:1px solid var(--border);color:var(--text);padding:9px 12px;border-radius:8px;font-size:13px;" />
+            <input type="password" id="adm-new-pass" autocomplete="new-password" placeholder="8+ chars, letters &amp; numbers (blank = keep)" style="width:100%;background:rgba(10,14,26,0.9);border:1px solid var(--border);color:var(--text);padding:9px 12px;border-radius:8px;font-size:13px;" />
           </div>
         </div>
         <div style="display:flex; gap:10px; margin-top:14px; align-items:center; flex-wrap:wrap;">
@@ -1898,14 +1906,92 @@
       return null;
     }
 
+    // ── SAFE TEXT HELPERS ────────────────────────────────────────────
+    // Everything shown in the page that came from a user, a drawing, the AI or the
+    // server goes through these, so it is always displayed as text, never run.
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // A value placed inside onclick="fn('...')": JS-escaped first, then HTML-escaped.
+    function jsArg(v) {
+      var s = String(v == null ? '' : v)
+        .replace(/\\/g, '\\\\').replace(/'/g, "\\'")
+        .replace(/[\r\n]+/g, ' ').replace(/</g, '\\x3c').replace(/>/g, '\\x3e');
+      return escapeHtml("'" + s + "'");
+    }
+
+    // Free text: no control characters, none of < > " ` , single spaces, length cap.
+    function cleanText(v, maxLen) {
+      if (v === null || v === undefined) return '';
+      return String(v)
+        .replace(/[\x00-\x1f\x7f-\x9f]/g, ' ')
+        .replace(/[<>"`]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, maxLen || 200);
+    }
+
+    function safeNum(v) {
+      if (v === null || v === undefined || v === '' || v === '—') return null;
+      var n = typeof v === 'number' ? v : parseFloat(v);
+      return isFinite(n) ? n : null;
+    }
+
+    var TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+    function safeTs(v) {
+      var s = String(v || '');
+      return TS_RE.test(s) && !isNaN(Date.parse(s)) ? s : '';
+    }
+
+    function isKnownGrade(name) {
+      if (name === 'Out of Range') return true;
+      for (var i = 0; i < GRADES.length; i++) if (GRADES[i].grade === name) return true;
+      return false;
+    }
+
+    // One history record, from this browser's storage or from the server, cleaned up.
+    function sanitizeHistoryRow(h) {
+      if (!h || typeof h !== 'object') return null;
+      var wkg = safeNum(h.wkg);
+      if (wkg === null) return null;
+      var coreWt = safeNum(h.coreWt !== undefined ? h.coreWt : h.cwt);
+      var bf = safeNum(h.bf);
+      if (bf === null) bf = coreWt ? parseFloat(getBF(coreWt).toFixed(4)) : 0;
+      var g = getGrade(Math.round(wkg * 100) / 100);
+      var fluxStr = String(h.flux == null ? '' : h.flux).trim();
+      var out = {
+        ts: safeTs(h.ts) || safeTs(h.created_at) || '1970-01-01T00:00:00.000Z',
+        ref: cleanText(h.ref, 80) || '—',
+        cust: cleanText(h.cust, 120) || '—',
+        user: cleanText(h.user, 100) || '—',
+        rating: safeNum(h.rating),
+        flux: /^-?\d+(\.\d+)?$/.test(fluxStr) ? (typeof h.flux === 'number' ? h.flux : fluxStr) : '—',
+        freq: safeNum(h.freq),
+        vturn: safeNum(h.vturn),
+        area: safeNum(h.area),
+        areaUnit: (h.areaUnit === 'mm2' || h.areaUnit === 'cm2') ? h.areaUnit : null,
+        isFluxCalculated: !!h.isFluxCalculated,
+        coreWt: coreWt,
+        nll: safeNum(h.nll),
+        bf: bf,
+        wkg: wkg,
+        grade: isKnownGrade(h.grade) ? h.grade : (g ? g.grade : 'Out of Range'),
+        fileName: cleanText(h.fileName, 200) || null
+      };
+      var id = Number(h.id);
+      if (Number.isInteger(id) && id > 0) out.id = id;
+      return out;
+    }
+
     var kryfsHistory = [];
     try {
       var rawHistory = JSON.parse(localStorage.getItem('kryfs_history') || '[]');
       if (Array.isArray(rawHistory)) {
-        // Filter out any corrupted history items from older versions
-        kryfsHistory = rawHistory.filter(function (h) {
-          return h && typeof h === 'object' && typeof h.wkg === 'number' && !isNaN(h.wkg);
-        });
+        // Clean every stored record; drop corrupted items from older versions
+        kryfsHistory = rawHistory.map(sanitizeHistoryRow).filter(function (h) { return h !== null; });
       }
     } catch (e) {
       console.warn('History load failed:', e);
@@ -1924,9 +2010,9 @@
       var flux = parseFloat(document.getElementById('f-flux').value);
       var coreWt = parseFloat(document.getElementById('f-cwt').value);
       var nll = parseFloat(document.getElementById('f-nll').value);
-      var ref = document.getElementById('f-ref').value.trim() || '—';
+      var ref = cleanText(document.getElementById('f-ref').value, 80) || '—';
       var custEl = document.getElementById('f-cust');
-      var cust = custEl ? custEl.value.trim() : '';
+      var cust = custEl ? cleanText(custEl.value, 120) : '';
       var rating = parseFloat(document.getElementById('f-rating').value) || null;
 
       if (!cust) {
@@ -1994,6 +2080,7 @@
         cust: cust,
         rating: rating,
         flux: isNaN(flux) ? '—' : flux,
+        freq: isNaN(freq) ? null : freq,
         vturn: isNaN(vturnVal) ? null : vturnVal,
         area: isNaN(areaVal) ? null : areaVal,
         areaUnit: areaVal ? areaUnit : null,
@@ -2003,7 +2090,7 @@
         wkg: parseFloat(wkg17.toFixed(4)),
         grade: grade ? grade.grade : 'Out of Range',
         user: (typeof currentUser !== 'undefined' && currentUser && currentUser.name) ? currentUser.name : 'Local',
-        fileName: (currentUploadedFile && currentUploadedFile.name) ? currentUploadedFile.name : null
+        fileName: (currentUploadedFile && currentUploadedFile.name) ? (cleanText(currentUploadedFile.name, 200) || null) : null
       };
       if (currentUploadedFile && currentUploadedFile.blob) {
         saveDrawingBlob(record.ts, currentUploadedFile);
@@ -2099,9 +2186,9 @@
           '<div class="result-item"><div class="ri-label">Building Factor (BF)</div><div class="ri-val" style="color:var(--gold)">' + bf.toFixed(4) + '</div></div>' +
           '<div class="result-item"><div class="ri-label">Core Weight</div><div class="ri-val">' + Number(coreWt).toLocaleString() + ' kg</div></div>' +
           '<div class="result-item"><div class="ri-label">NLL</div><div class="ri-val">' + Number(nll).toLocaleString() + ' W</div></div>' +
-          (!isNaN(flux) ? '<div class="result-item"><div class="ri-label">Flux Density</div><div class="ri-val">' + flux + ' T</div></div>' : '') +
-          '<div class="result-item"><div class="ri-label">Customer</div><div class="ri-val" style="font-size:13px">' + (cust || '—') + '</div></div>' +
-          '<div class="result-item"><div class="ri-label">Reference</div><div class="ri-val" style="font-size:13px">' + ref + '</div></div>' +
+          (!isNaN(flux) ? '<div class="result-item"><div class="ri-label">Flux Density</div><div class="ri-val">' + escapeHtml(flux) + ' T</div></div>' : '') +
+          '<div class="result-item"><div class="ri-label">Customer</div><div class="ri-val" style="font-size:13px">' + escapeHtml(cust || '—') + '</div></div>' +
+          '<div class="result-item"><div class="ri-label">Reference</div><div class="ri-val" style="font-size:13px">' + escapeHtml(ref) + '</div></div>' +
           '</div>' + traceHtml + '</div>';
       } else if (wkg < 0.66) {
         html = '<div class="result-card success">' +
@@ -2112,7 +2199,7 @@
           '<div class="result-item"><div class="ri-label">BF</div><div class="ri-val" style="color:var(--gold)">' + bf.toFixed(4) + '</div></div>' +
           '<div class="result-item"><div class="ri-label">Core Weight</div><div class="ri-val">' + Number(coreWt).toLocaleString() + ' kg</div></div>' +
           '<div class="result-item"><div class="ri-label">NLL</div><div class="ri-val">' + Number(nll).toLocaleString() + ' W</div></div>' +
-          '<div class="result-item"><div class="ri-label">Customer</div><div class="ri-val" style="font-size:13px">' + (cust || '—') + '</div></div></div>' + traceHtml + '</div>';
+          '<div class="result-item"><div class="ri-label">Customer</div><div class="ri-val" style="font-size:13px">' + escapeHtml(cust || '—') + '</div></div></div>' + traceHtml + '</div>';
       } else {
         html = '<div class="result-card error">' +
           '<div class="result-badge badge-red">Out of Standard Range</div>' +
@@ -2122,7 +2209,7 @@
           '<div class="result-item"><div class="ri-label">BF</div><div class="ri-val" style="color:var(--gold)">' + bf.toFixed(4) + '</div></div>' +
           '<div class="result-item"><div class="ri-label">Core Weight</div><div class="ri-val">' + Number(coreWt).toLocaleString() + ' kg</div></div>' +
           '<div class="result-item"><div class="ri-label">NLL</div><div class="ri-val">' + Number(nll).toLocaleString() + ' W</div></div>' +
-          '<div class="result-item"><div class="ri-label">Customer</div><div class="ri-val" style="font-size:13px">' + (cust || '—') + '</div></div></div>' + traceHtml + '</div>';
+          '<div class="result-item"><div class="ri-label">Customer</div><div class="ri-val" style="font-size:13px">' + escapeHtml(cust || '—') + '</div></div></div>' + traceHtml + '</div>';
       }
 
       var section = document.getElementById('result-section');
@@ -2157,13 +2244,13 @@
           document.getElementById('last-result-preview').style.display = 'block';
           document.getElementById('last-result-body').innerHTML =
             '<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">' +
-            '<div style="font-size:40px;font-weight:900;color:' + (g ? g.color : 'var(--accent2)') + '">' + (last.grade || '—') + '</div>' +
+            '<div style="font-size:40px;font-weight:900;color:' + (g ? g.color : 'var(--accent2)') + '">' + escapeHtml(last.grade || '—') + '</div>' +
             '<div><div style="font-size:12px;color:var(--muted)">w/kg @ 1.7T</div><div style="font-size:24px;font-weight:800;color:var(--green)">' + ((last.wkg && typeof last.wkg === 'number') ? last.wkg.toFixed(2) : '—') + '</div></div>' +
-            '<div><div style="font-size:12px;color:var(--muted)">BF</div><div style="font-size:22px;font-weight:800;color:var(--gold)">' + (last.bf || '—') + '</div></div>' +
+            '<div><div style="font-size:12px;color:var(--muted)">BF</div><div style="font-size:22px;font-weight:800;color:var(--gold)">' + escapeHtml(last.bf || '—') + '</div></div>' +
             '<div><div style="font-size:12px;color:var(--muted)">Core Wt</div><div style="font-size:18px;font-weight:700">' + (last.coreWt ? Number(last.coreWt).toLocaleString() : '—') + ' kg</div></div>' +
             '<div><div style="font-size:12px;color:var(--muted)">NLL</div><div style="font-size:18px;font-weight:700">' + (last.nll ? Number(last.nll).toLocaleString() : '—') + ' W</div></div>' +
-            '<div><div style="font-size:12px;color:var(--muted)">Customer</div><div style="font-size:14px;font-weight:600">' + (last.cust || '—') + '</div></div>' +
-            '<div><div style="font-size:12px;color:var(--muted)">Ref</div><div style="font-size:14px;font-weight:600">' + (last.ref || '—') + '</div></div>' +
+            '<div><div style="font-size:12px;color:var(--muted)">Customer</div><div style="font-size:14px;font-weight:600">' + escapeHtml(last.cust || '—') + '</div></div>' +
+            '<div><div style="font-size:12px;color:var(--muted)">Ref</div><div style="font-size:14px;font-weight:600">' + escapeHtml(last.ref || '—') + '</div></div>' +
             '</div>';
           if (last.wkg && typeof last.wkg === 'number') {
             renderBands(last.wkg);
@@ -2278,36 +2365,35 @@
         var vturnStr = h.vturn ? h.vturn + ' V' : '—';
         var areaStr = h.area ? h.area + ' ' + (h.areaUnit === 'mm2' ? 'mm²' : 'cm²') : '—';
 
-        var drawingPath = typeof getKnownDrawingPath === 'function' ? getKnownDrawingPath(h.ref, h.fileName) : null;
-        var targetFile = drawingPath || h.fileName;
+        var targetFile = h.fileName;
         var pdfBtnHtml = targetFile
-          ? '<button class="btn btn-secondary" style="font-size:10.5px; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px; font-weight:700;" onclick="openDrawingPDF(\'' + h.ts + '\', \'' + String(targetFile).replace(/'/g, "\\'") + '\')">&#128065; View PDF</button>'
+          ? '<button class="btn btn-secondary" style="font-size:10.5px; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px; font-weight:700;" onclick="openDrawingPDF(' + jsArg(h.ts) + ', ' + jsArg(targetFile) + ')">&#128065; View PDF</button>'
           : '<span style="color:var(--muted); font-size:11px; font-weight:600;">Manual</span>';
 
         var isAdminUser = (typeof currentUser !== 'undefined' && currentUser && currentUser.role === 'admin');
         var actionHtml = isAdminUser
           ? '<div style="display:inline-flex;gap:4px;align-items:center;">' +
-              '<button title="Edit in Calculator" onclick="editHistoryItem(\'' + h.ts + '\')" style="background:rgba(67,97,238,0.18);border:1px solid rgba(67,97,238,0.35);color:#93c5fd;border-radius:6px;cursor:pointer;font-size:12px;padding:3px 7px;">&#9998;</button>' +
-              '<button title="Delete" class="btn-delete" onclick="deleteHistoryItem(\'' + h.ts + '\')" style="background:rgba(230,57,70,0.14);border:1px solid rgba(230,57,70,0.3);color:var(--accent2);border-radius:6px;cursor:pointer;font-size:12px;padding:3px 7px;">&#128465;</button>' +
+              '<button title="Edit in Calculator" onclick="editHistoryItem(' + jsArg(h.ts) + ')" style="background:rgba(67,97,238,0.18);border:1px solid rgba(67,97,238,0.35);color:#93c5fd;border-radius:6px;cursor:pointer;font-size:12px;padding:3px 7px;">&#9998;</button>' +
+              '<button title="Delete" class="btn-delete" onclick="deleteHistoryItem(' + jsArg(h.ts) + ')" style="background:rgba(230,57,70,0.14);border:1px solid rgba(230,57,70,0.3);color:var(--accent2);border-radius:6px;cursor:pointer;font-size:12px;padding:3px 7px;">&#128465;</button>' +
             '</div>'
           : '<span style="color:var(--muted);font-size:11px;">—</span>';
 
         return '<tr>' +
-          '<td style="text-align:center;"><input type="checkbox" class="hist-row-cb" data-ts="' + h.ts + '" onchange="updateHistExportSelection()" /></td>' +
+          '<td style="text-align:center;"><input type="checkbox" class="hist-row-cb" data-ts="' + escapeHtml(h.ts) + '" onchange="updateHistExportSelection()" /></td>' +
           '<td style="color:var(--muted)">' + origIdx + '</td>' +
           '<td style="color:var(--muted);font-size:12px">' + dtStr + '</td>' +
           '<td style="font-size:12px;color:#93c5fd;font-weight:600;">' + escapeHtml(h.user || '—') + '</td>' +
           '<td>' + escapeHtml(h.cust || '—') + '</td>' +
           '<td>' + escapeHtml(h.ref) + '</td>' +
           '<td style="font-weight:800;color:var(--green)">' + h.wkg.toFixed(2) + '</td>' +
-          '<td><span class="grade-pill" style="background:' + color + '22;color:' + color + ';border:1px solid ' + color + '55">' + h.grade + '</span></td>' +
-          '<td>' + (h.rating ? h.rating + ' KVA' : '—') + '</td>' +
+          '<td><span class="grade-pill" style="background:' + color + '22;color:' + color + ';border:1px solid ' + color + '55">' + escapeHtml(h.grade) + '</span></td>' +
+          '<td>' + (h.rating ? escapeHtml(h.rating) + ' KVA' : '—') + '</td>' +
           '<td>' + Number(h.coreWt).toLocaleString() + '</td>' +
           '<td>' + Number(h.nll).toLocaleString() + '</td>' +
-          '<td ' + fluxColorStyle + '>' + h.flux + '</td>' +
-          '<td>' + vturnStr + '</td>' +
-          '<td>' + areaStr + '</td>' +
-          '<td style="color:var(--gold);font-weight:700">' + h.bf + '</td>' +
+          '<td ' + fluxColorStyle + '>' + escapeHtml(h.flux) + '</td>' +
+          '<td>' + escapeHtml(vturnStr) + '</td>' +
+          '<td>' + escapeHtml(areaStr) + '</td>' +
+          '<td style="color:var(--gold);font-weight:700">' + escapeHtml(h.bf) + '</td>' +
           '<td style="text-align:center;">' + pdfBtnHtml + '</td>' +
           '<td style="text-align:center;">' + actionHtml + '</td>' +
           '</tr>';
@@ -2664,13 +2750,32 @@
       { id: 'tyree', name: 'TYREE Transformers', category: 'export', freq: 50, standardGrades: '23HP75D, 23HP80D', drawingTerms: '0915-XXXX, Volts/Turn, Net Area mm2', filesCount: 2 }
     ];
 
+    function sanitizeCustomCustomer(c) {
+      if (!c || typeof c !== 'object') return null;
+      var name = cleanText(c.name, 120);
+      var id = String(c.id || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 60);
+      if (!name || !id) return null;
+      return {
+        id: id,
+        name: name,
+        category: c.category === 'export' ? 'export' : 'domestic',
+        freq: safeNum(c.freq) === 60 ? 60 : 50,
+        standardGrades: cleanText(c.standardGrades, 80) || 'CRGO Custom',
+        drawingTerms: cleanText(c.drawingTerms, 120) || 'Auto-Imported Job',
+        filesCount: Math.max(0, Math.min(9999, Math.round(safeNum(c.filesCount) || 1))),
+        isCustom: true
+      };
+    }
+
     function loadCustomCustomers() {
       try {
         var stored = localStorage.getItem('kryfs_custom_customers');
         if (stored) {
           var customList = JSON.parse(stored);
-          customList.forEach(function(c) {
-            if (!CUSTOMER_MASTERS.some(function(m) { return m.id === c.id; })) {
+          if (!Array.isArray(customList)) return;
+          customList.forEach(function(raw) {
+            var c = sanitizeCustomCustomer(raw);
+            if (c && !CUSTOMER_MASTERS.some(function(m) { return m.id === c.id; })) {
               CUSTOMER_MASTERS.push(c);
             }
           });
@@ -2680,8 +2785,8 @@
     loadCustomCustomers();
 
     function registerCustomCustomer(custName) {
-      if (!custName || custName === '—' || custName.trim().length < 2) return;
-      var cleanName = custName.trim();
+      var cleanName = cleanText(custName, 120);
+      if (!cleanName || cleanName === '—' || cleanName.length < 2) return;
       var cId = cleanName.toLowerCase().replace(/[^a-z0-9]/g, '');
       if (!cId) return;
 
@@ -2704,6 +2809,7 @@
         try {
           var stored = localStorage.getItem('kryfs_custom_customers');
           var list = stored ? JSON.parse(stored) : [];
+          if (!Array.isArray(list)) list = [];
           list.push(newCust);
           localStorage.setItem('kryfs_custom_customers', JSON.stringify(list));
         } catch (e) {}
@@ -2772,7 +2878,7 @@
       if (countEl) countEl.textContent = filtered.length + ' Clients';
 
       if (filtered.length === 0) {
-        container.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding:30px; color:var(--muted);">No customers found matching "' + q + '".</div>';
+        container.innerHTML = '<div style="grid-column: 1/-1; text-align:center; padding:30px; color:var(--muted);">No customers found matching "' + escapeHtml(q) + '".</div>';
         return;
       }
 
@@ -2790,13 +2896,13 @@
         var lastJobRef = (calcCount > 0 && calcs[0].ref) ? calcs[0].ref : 'None yet';
         var lastRating = (calcCount > 0 && calcs[0].rating) ? (calcs[0].rating + ' KVA') : (cust.drawingTerms.split(',')[0] || 'Standard');
 
-        return '<div class="form-card" style="margin-bottom:0; padding:14px 16px; cursor:pointer; transition:transform 0.2s, border-color 0.2s; position:relative; box-sizing:border-box;" onclick="viewCustomerHistory(\'' + cust.id + '\')" onmouseover="this.style.borderColor=\'var(--gold)\'; this.style.transform=\'translateY(-2px)\'" onmouseout="this.style.borderColor=\'var(--border)\'; this.style.transform=\'none\'">' +
+        return '<div class="form-card" style="margin-bottom:0; padding:14px 16px; cursor:pointer; transition:transform 0.2s, border-color 0.2s; position:relative; box-sizing:border-box;" onclick="viewCustomerHistory(' + jsArg(cust.id) + ')" onmouseover="this.style.borderColor=\'var(--gold)\'; this.style.transform=\'translateY(-2px)\'" onmouseout="this.style.borderColor=\'var(--border)\'; this.style.transform=\'none\'">' +
           '<div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">' +
             '<div style="display:flex; align-items:center; gap:8px;">' +
-              '<div style="width:30px; height:30px; border-radius:8px; background:linear-gradient(135deg, var(--accent), var(--purple)); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13px; color:#fff; flex-shrink:0;">' + initial + '</div>' +
+              '<div style="width:30px; height:30px; border-radius:8px; background:linear-gradient(135deg, var(--accent), var(--purple)); display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13px; color:#fff; flex-shrink:0;">' + escapeHtml(initial) + '</div>' +
               '<div>' +
-                '<h3 style="margin:0; font-size:13.5px; font-weight:800; color:var(--text); line-height:1.2;">' + cust.name + '</h3>' +
-                '<span style="font-size:10.5px; color:var(--muted);">' + cust.freq + ' Hz Standard</span>' +
+                '<h3 style="margin:0; font-size:13.5px; font-weight:800; color:var(--text); line-height:1.2;">' + escapeHtml(cust.name) + '</h3>' +
+                '<span style="font-size:10.5px; color:var(--muted);">' + escapeHtml(cust.freq) + ' Hz Standard</span>' +
               '</div>' +
             '</div>' +
             catBadge +
@@ -2805,24 +2911,24 @@
           '<div style="background:rgba(255,255,255,0.02); border-radius:8px; padding:8px 10px; border:1px solid rgba(255,255,255,0.05); margin-bottom:10px; font-size:11px;">' +
             '<div style="display:flex; justify-content:space-between; margin-bottom:4px;">' +
               '<span style="color:var(--muted);">Last Job Ref:</span>' +
-              '<span style="font-weight:700; color:var(--blue); font-size:11px; text-align:right;">' + lastJobRef + '</span>' +
+              '<span style="font-weight:700; color:var(--blue); font-size:11px; text-align:right;">' + escapeHtml(lastJobRef) + '</span>' +
             '</div>' +
             '<div style="display:flex; justify-content:space-between; margin-bottom:4px;">' +
               '<span style="color:var(--muted);">Last Rating:</span>' +
-              '<span style="font-weight:700; color:var(--green); font-size:11px; text-align:right;">' + lastRating + '</span>' +
+              '<span style="font-weight:700; color:var(--green); font-size:11px; text-align:right;">' + escapeHtml(lastRating) + '</span>' +
             '</div>' +
             '<div style="display:flex; justify-content:space-between;">' +
               '<span style="color:var(--muted);">Typical Grades:</span>' +
-              '<span style="font-weight:600; color:var(--gold); font-size:11px; text-align:right;">' + cust.standardGrades + '</span>' +
+              '<span style="font-weight:600; color:var(--gold); font-size:11px; text-align:right;">' + escapeHtml(cust.standardGrades) + '</span>' +
             '</div>' +
           '</div>' +
 
           '<div style="display:flex; justify-content:space-between; align-items:center;">' +
             '<div style="display:flex; gap:6px;">' +
-              '<span style="font-size:10.5px; background:rgba(255,255,255,0.06); padding:2px 7px; border-radius:6px; color:var(--muted);">&#128196; ' + cust.filesCount + ' Drgs</span>' +
+              '<span style="font-size:10.5px; background:rgba(255,255,255,0.06); padding:2px 7px; border-radius:6px; color:var(--muted);">&#128196; ' + escapeHtml(cust.filesCount) + ' Drgs</span>' +
               '<span style="font-size:10.5px; background:' + (calcCount > 0 ? 'rgba(6,214,160,0.15)' : 'rgba(255,255,255,0.06)') + '; color:' + (calcCount > 0 ? 'var(--green)' : 'var(--muted)') + '; padding:2px 7px; border-radius:6px; font-weight:700;">&#9989; ' + calcCount + ' Saved</span>' +
             '</div>' +
-            '<button class="btn btn-secondary" style="font-size:10.5px; padding:3px 8px; border-radius:6px;" onclick="event.stopPropagation(); viewCustomerHistory(\'' + cust.id + '\')">&#128065; View Logs</button>' +
+            '<button class="btn btn-secondary" style="font-size:10.5px; padding:3px 8px; border-radius:6px;" onclick="event.stopPropagation(); viewCustomerHistory(' + jsArg(cust.id) + ')">&#128065; View Logs</button>' +
           '</div>' +
         '</div>';
       }).join('');
@@ -2895,7 +3001,7 @@
 
       if (filteredCalcs.length === 0) {
         tbody.innerHTML = '<tr><td colspan="14" style="text-align:center; color:var(--muted); padding:36px; font-size:13px;">' +
-          (q ? 'No records matching "' + q + '".' : 'No calculations logged yet for <strong>' + cust.name + '</strong>.<br><span style="font-size:12px; color:rgba(255,255,255,0.4); margin-top:6px; display:inline-block;">Upload a drawing from the "Import File" tab to automatically save results here.</span>') +
+          (q ? 'No records matching "' + escapeHtml(q) + '".' : 'No calculations logged yet for <strong>' + escapeHtml(cust.name) + '</strong>.<br><span style="font-size:12px; color:rgba(255,255,255,0.4); margin-top:6px; display:inline-block;">Upload a drawing from the "Import File" tab to automatically save results here.</span>') +
           '</td></tr>';
         return;
       }
@@ -2916,30 +3022,29 @@
         var nllStr = (rawNll && !isNaN(rawNll)) ? Number(rawNll).toLocaleString() : '—';
 
         // Check if drawing PDF is available
-        var drawingPath = getKnownDrawingPath(h.ref, h.fileName);
         var pdfBtnHtml = '';
-        var targetFile = drawingPath || h.fileName;
+        var targetFile = h.fileName;
         if (targetFile) {
-          pdfBtnHtml = '<button class="btn btn-secondary" style="font-size:10.5px; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px; font-weight:700;" onclick="openDrawingPDF(\'' + h.ts + '\', \'' + targetFile.replace(/'/g, "\\'") + '\')">&#128065; View PDF</button>';
+          pdfBtnHtml = '<button class="btn btn-secondary" style="font-size:10.5px; padding:3px 8px; border-radius:6px; display:inline-flex; align-items:center; gap:4px; font-weight:700;" onclick="openDrawingPDF(' + jsArg(h.ts) + ', ' + jsArg(targetFile) + ')">&#128065; View PDF</button>';
         } else {
           pdfBtnHtml = '<span style="color:var(--muted);">—</span>';
         }
 
         return '<tr>' +
-          '<td style="text-align:center; padding:8px 6px;"><input type="checkbox" class="cust-row-cb" data-ts="' + h.ts + '" onchange="updateCustExportSelection()" /></td>' +
+          '<td style="text-align:center; padding:8px 6px;"><input type="checkbox" class="cust-row-cb" data-ts="' + escapeHtml(h.ts) + '" onchange="updateCustExportSelection()" /></td>' +
           '<td style="color:var(--muted)">' + (filteredCalcs.length - idx) + '</td>' +
           '<td style="color:var(--muted); font-size:11.5px;">' + dtStr + '</td>' +
           '<td style="font-size:11.5px; color:#93c5fd; font-weight:600;">' + escapeHtml(h.user || '—') + '</td>' +
-          '<td><strong style="color:var(--blue)">' + h.ref + '</strong></td>' +
-          '<td>' + (h.rating ? h.rating + ' KVA' : '—') + '</td>' +
+          '<td><strong style="color:var(--blue)">' + escapeHtml(h.ref) + '</strong></td>' +
+          '<td>' + (h.rating ? escapeHtml(h.rating) + ' KVA' : '—') + '</td>' +
           '<td>' + cwtStr + '</td>' +
           '<td>' + nllStr + '</td>' +
-          '<td ' + fluxColorStyle + '>' + (!isNaN(h.flux) ? h.flux : '—') + '</td>' +
-          '<td>' + vturnStr + '</td>' +
-          '<td>' + areaStr + '</td>' +
+          '<td ' + fluxColorStyle + '>' + escapeHtml(!isNaN(h.flux) ? h.flux : '—') + '</td>' +
+          '<td>' + escapeHtml(vturnStr) + '</td>' +
+          '<td>' + escapeHtml(areaStr) + '</td>' +
           '<td style="color:var(--gold)">' + h.bf.toFixed(4) + '</td>' +
           '<td style="font-weight:800; color:' + color + '">' + h.wkg.toFixed(2) + '</td>' +
-          '<td><span class="badge" style="background:' + color + '22; color:' + color + '; border:1px solid ' + color + '55; padding:2px 8px; border-radius:10px; font-weight:700; font-size:11px">' + h.grade + '</span></td>' +
+          '<td><span class="badge" style="background:' + color + '22; color:' + color + '; border:1px solid ' + color + '55; padding:2px 8px; border-radius:10px; font-weight:700; font-size:11px">' + escapeHtml(h.grade) + '</span></td>' +
           '<td style="text-align:center;">' + pdfBtnHtml + '</td>' +
         '</tr>';
       }).join('');
@@ -3028,20 +3133,20 @@
           return '<tr>' +
             '<td>' + (i + 1) + '</td>' +
             '<td>' + new Date(h.ts).toLocaleDateString('en-IN') + '</td>' +
-            '<td><strong>' + h.ref + '</strong></td>' +
-            '<td>' + (h.rating ? h.rating + ' KVA' : '—') + '</td>' +
+            '<td><strong>' + escapeHtml(h.ref) + '</strong></td>' +
+            '<td>' + (h.rating ? escapeHtml(h.rating) + ' KVA' : '—') + '</td>' +
             '<td>' + (rawCwt ? Number(rawCwt).toLocaleString() : '—') + ' kg</td>' +
             '<td>' + (h.nll ? Number(h.nll).toLocaleString() : '—') + ' W</td>' +
-            '<td>' + (h.flux || '—') + ' T</td>' +
-            '<td>' + (h.vturn ? h.vturn + ' V' : '—') + '</td>' +
-            '<td>' + (h.area ? h.area + ' ' + (h.areaUnit === 'mm2' ? 'mm²' : 'cm²') : '—') + '</td>' +
+            '<td>' + escapeHtml(h.flux || '—') + ' T</td>' +
+            '<td>' + (h.vturn ? escapeHtml(h.vturn) + ' V' : '—') + '</td>' +
+            '<td>' + (h.area ? escapeHtml(h.area) + ' ' + (h.areaUnit === 'mm2' ? 'mm²' : 'cm²') : '—') + '</td>' +
             '<td>' + h.bf.toFixed(4) + '</td>' +
             '<td style="font-weight:bold; color:' + color + ';">' + h.wkg.toFixed(2) + '</td>' +
-            '<td><strong>' + h.grade + '</strong></td>' +
+            '<td><strong>' + escapeHtml(h.grade) + '</strong></td>' +
           '</tr>';
         }).join('');
 
-        var printContent = '<!DOCTYPE html><html><head><title>' + cust.name + ' - CRGO Calculation Report</title>' +
+        var printContent = '<!DOCTYPE html><html><head><title>' + escapeHtml(cust.name) + ' - CRGO Calculation Report</title>' +
           '<style>' +
           'body { font-family: Arial, sans-serif; margin: 30px; color: #111; }' +
           'header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #e63946; padding-bottom: 12px; margin-bottom: 20px; }' +
@@ -3054,7 +3159,7 @@
           '</style></head><body>' +
           '<header>' +
             '<div><div class="title">KRYFS — CRGO GRADE REPORT</div>' +
-            '<div class="sub">Customer: ' + cust.name + ' | Standard Frequency: ' + cust.freq + ' Hz</div></div>' +
+            '<div class="sub">Customer: ' + escapeHtml(cust.name) + ' | Standard Frequency: ' + escapeHtml(cust.freq) + ' Hz</div></div>' +
             '<div style="text-align:right;"><div style="font-size:12px; font-weight:bold;">Report Date: ' + new Date().toLocaleDateString('en-IN') + '</div>' +
             '<div class="sub">Total Records: ' + exportList.length + '</div></div>' +
           '</header>' +
@@ -3067,47 +3172,6 @@
         printWin.document.write(printContent);
         printWin.document.close();
       }
-    }
-
-    function getKnownDrawingPath(ref, fileName) {
-      var fn = (fileName || '').toLowerCase();
-      var rf = (ref || '').toLowerCase();
-      
-      // 1. Check known file names
-      if (fn) {
-        if (/gb-165/i.test(fn)) return 'Customers Diagrams formats/GeniusBOS/GB-165-2026-M.20.1 (1) (1).pdf';
-        if (/11844/i.test(fn)) return 'Customers Diagrams formats/ESENNAR/11844 CORE SPEC.pdf';
-        if (/11850/i.test(fn)) return 'Customers Diagrams formats/ESENNAR/11850 CORE SPEC.pdf';
-        if (/0809/i.test(fn)) return 'Customers Diagrams formats/Silchar/0809_S-DT132-3200.pdf';
-        if (/1105/i.test(fn)) return 'Customers Diagrams formats/Silchar/1105_J-DT071-20M0.pdf';
-        if (/1121/i.test(fn)) return 'Customers Diagrams formats/Silchar/1121_S-DT216-17M6.pdf';
-        if (/1155/i.test(fn)) return 'Customers Diagrams formats/Silchar/1155_S-DT226-10M0.pdf';
-        if (/1161/i.test(fn)) return 'Customers Diagrams formats/Silchar/1161_K-DT024-1250.pdf';
-        if (/1179/i.test(fn)) return 'Customers Diagrams formats/Silchar/1179_K-DT027-14M0.pdf';
-        if (/0915/i.test(fn)) return 'Customers Diagrams formats/TYREE/0915-0003-0261A TYREE.pdf';
-        if (/mipl2067/i.test(fn)) return 'Customers Diagrams formats/MAHATI INDUSTRIES/MIPL2067-68 (LAMINATION CHART).pdf';
-        if (/mipl2070/i.test(fn)) return 'Customers Diagrams formats/MAHATI INDUSTRIES/MIPL2070 & MIPL2071 AUTO LAMINATION.pdf';
-        if (/hitachi/i.test(fn)) return 'Customers Diagrams formats/Hitachi Energy Transformers.pdf';
-        if (/kamath/i.test(fn)) return 'Customers Diagrams formats/KAMATH TRANSFORMERS.pdf';
-        if (/wilson/i.test(fn)) return 'Customers Diagrams formats/WILSON.pdf';
-      }
-
-      // 2. Check known drawing references
-      if (rf) {
-        if (/gb-165/i.test(rf)) return 'Customers Diagrams formats/GeniusBOS/GB-165-2026-M.20.1 (1) (1).pdf';
-        if (/et2-11844|11844/i.test(rf)) return 'Customers Diagrams formats/ESENNAR/11844 CORE SPEC.pdf';
-        if (/et2-11850|11850/i.test(rf)) return 'Customers Diagrams formats/ESENNAR/11850 CORE SPEC.pdf';
-        if (/ca-03200-0809|0809/i.test(rf)) return 'Customers Diagrams formats/Silchar/0809_S-DT132-3200.pdf';
-        if (/1105|j-dt071/i.test(rf)) return 'Customers Diagrams formats/Silchar/1105_J-DT071-20M0.pdf';
-        if (/1121|ca-08800-1121|s-dt216/i.test(rf)) return 'Customers Diagrams formats/Silchar/1121_S-DT216-17M6.pdf';
-        if (/1155|s-dt226/i.test(rf)) return 'Customers Diagrams formats/Silchar/1155_S-DT226-10M0.pdf';
-        if (/1161|k-dt024/i.test(rf)) return 'Customers Diagrams formats/Silchar/1161_K-DT024-1250.pdf';
-        if (/1179|k-dt027/i.test(rf)) return 'Customers Diagrams formats/Silchar/1179_K-DT027-14M0.pdf';
-        if (/0915-/i.test(rf)) return 'Customers Diagrams formats/TYREE/0915-0003-0261A TYREE.pdf';
-        if (/mipl2067|mipl2-17/i.test(rf)) return 'Customers Diagrams formats/MAHATI INDUSTRIES/MIPL2067-68 (LAMINATION CHART).pdf';
-        if (/mipl2070/i.test(rf)) return 'Customers Diagrams formats/MAHATI INDUSTRIES/MIPL2070 & MIPL2071 AUTO LAMINATION.pdf';
-      }
-      return null;
     }
 
     // IndexedDB for storing uploaded PDF drawings
@@ -3150,8 +3214,11 @@
           req.onsuccess = function(e) {
             var res = e.target.result;
             if (res && res.blob) {
-              var url = URL.createObjectURL(res.blob);
+              var t = String(res.blob.type || '').toLowerCase();
+              var safeType = /^(application\/pdf|image\/(png|jpeg|gif|webp|bmp))$/.test(t) ? t : 'application/octet-stream';
+              var url = URL.createObjectURL(new Blob([res.blob], { type: safeType }));
               window.open(url, '_blank');
+              setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
               return;
             }
             fallbackOpenLocalDrawing(fileName);
@@ -3164,13 +3231,10 @@
     }
 
     function fallbackOpenLocalDrawing(fileName) {
-      if (!fileName) {
-        showToast('warning', 'PDF file not available for this entry.');
-        return;
-      }
-      var cleanPath = fileName.replace(/\\/g, '/');
-      var fullUrl = cleanPath.startsWith('http') ? cleanPath : (window.location.origin + '/' + encodeURI(cleanPath.replace(/^\//, '')));
-      window.open(fullUrl, '_blank');
+      // Drawings are kept only in the browser that uploaded them
+      showToast('warning', fileName
+        ? 'Drawing "' + cleanText(fileName, 80) + '" is stored only on the device where it was uploaded.'
+        : 'PDF file not available for this entry.');
     }
 
     function backToCustList() {
@@ -3509,7 +3573,7 @@
             showOCRStatus('Rendering PDF page for Vision AI...', 40);
             pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
             var ab = await file.arrayBuffer();
-            var pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+            var pdf = await pdfjsLib.getDocument({ data: ab, isEvalSupported: false }).promise;
 
             var page1 = await pdf.getPage(1);
             var baseVp = page1.getViewport({ scale: 1.0 });
@@ -3539,7 +3603,7 @@
         var text = '';
         if (typeof pdfjsLib !== 'undefined') {
           var ab2 = await file.arrayBuffer();
-          var pdf2 = await pdfjsLib.getDocument({ data: ab2 }).promise;
+          var pdf2 = await pdfjsLib.getDocument({ data: ab2, isEvalSupported: false }).promise;
           for (var i = 1; i <= pdf2.numPages; i++) {
             showOCRStatus('Parsing PDF page ' + i + '/' + pdf2.numPages + '...', 50 + (i / pdf2.numPages) * 40);
             var page = await pdf2.getPage(i);
@@ -5210,8 +5274,8 @@
       var renderRow = function (s) {
         return '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05)">' +
           '<span style="font-size:16px">' + (s.ok ? '\u2705' : '\u274C') + '</span>' +
-          '<span style="font-size:12px;color:var(--muted);min-width:160px;font-weight:600">' + s.label + '</span>' +
-          '<span style="font-size:14px;font-weight:700;color:' + (s.ok ? 'var(--green)' : 'var(--accent2)') + '">' + s.val + '</span>' +
+          '<span style="font-size:12px;color:var(--muted);min-width:160px;font-weight:600">' + escapeHtml(s.label) + '</span>' +
+          '<span style="font-size:14px;font-weight:700;color:' + (s.ok ? 'var(--green)' : 'var(--accent2)') + '">' + escapeHtml(s.val) + '</span>' +
           '</div>';
       };
 
@@ -5287,17 +5351,17 @@
         return '<tr>' +
           '<td>' + (kryfsHistory.length - i) + '</td>' +
           '<td>' + new Date(h.ts).toLocaleString('en-IN') + '</td>' +
-          '<td>' + (h.cust || '—') + '</td>' +
-          '<td>' + h.ref + '</td>' +
-          '<td>' + (h.rating ? h.rating + ' KVA' : '—') + '</td>' +
+          '<td>' + escapeHtml(h.cust || '—') + '</td>' +
+          '<td>' + escapeHtml(h.ref) + '</td>' +
+          '<td>' + (h.rating ? escapeHtml(h.rating) + ' KVA' : '—') + '</td>' +
           '<td>' + Number(h.coreWt).toLocaleString() + '</td>' +
           '<td>' + Number(h.nll).toLocaleString() + '</td>' +
-          '<td>' + h.flux + '</td>' +
-          '<td>' + vturnVal + '</td>' +
-          '<td>' + areaVal + '</td>' +
-          '<td>' + h.bf + '</td>' +
+          '<td>' + escapeHtml(h.flux) + '</td>' +
+          '<td>' + escapeHtml(vturnVal) + '</td>' +
+          '<td>' + escapeHtml(areaVal) + '</td>' +
+          '<td>' + escapeHtml(h.bf) + '</td>' +
           '<td><strong>' + h.wkg.toFixed(2) + '</strong></td>' +
-          '<td><strong>' + h.grade + '</strong></td>' +
+          '<td><strong>' + escapeHtml(h.grade) + '</strong></td>' +
           '</tr>';
       }).join('');
       w.document.write('<!DOCTYPE html><html><head><title>KRYFS CRGO Grade Report</title>' +
@@ -5386,12 +5450,13 @@
       if (upTab) upTab.style.display = isLimited ? 'none' : 'inline-flex';
       var hs = document.getElementById('history-search');
       if (hs) hs.value = '';
-      loadServerHistory();
-    }
-
-    function escapeHtml(str) {
-      return String(str == null ? '' : str)
-        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      sessionExpiredShown = false;
+      if (user && user.role !== 'limited') {
+        flushPendingSync().then(loadServerHistory);
+      } else {
+        localStorage.removeItem(PENDING_KEY);
+        loadServerHistory();
+      }
     }
 
     async function initSecurity() {
@@ -5483,7 +5548,15 @@
       if (confirm('Sign out of your KRYFS session?')) {
         localStorage.removeItem('kryfs_auth_token');
         localStorage.removeItem('kryfs_authorized');
-        window.location.reload();
+        localStorage.removeItem('kryfs_history');
+        localStorage.removeItem(PENDING_KEY);
+        var done = function () { window.location.reload(); };
+        try {
+          if (drawingsDB) { drawingsDB.close(); drawingsDB = null; }
+          var del = indexedDB.deleteDatabase('kryfs_drawings_store');
+          del.onsuccess = del.onerror = del.onblocked = done;
+          setTimeout(done, 1500);
+        } catch (e) { done(); }
       }
     }
 
@@ -5498,19 +5571,22 @@
           cache: 'no-store',
           headers: { 'Authorization': 'Bearer ' + token }
         });
+        if (res.status === 401) { sessionExpired(); return; }
         if (res.ok) {
           var data = await res.json();
           var serverRows = (data.calculations || []).map(function(c) {
-            return {
+            return sanitizeHistoryRow({
               id: c.id,
-              ts: c.ts || c.created_at,
+              ts: c.ts,
+              created_at: c.created_at,
               user: c.user_name || '—',
               cust: c.cust_name || '—',
               ref: c.ref_no || '—',
               rating: c.rating || null,
               coreWt: c.core_wt,
               nll: c.nll,
-              flux: c.bf && c.core_wt && c.nll ? (c.flux || '—') : (c.flux || '—'),
+              flux: c.flux || '—',
+              freq: c.freq,
               vturn: c.vturn || null,
               area: c.area || null,
               areaUnit: c.area_unit || null,
@@ -5519,8 +5595,8 @@
               wkg: c.wkg,
               grade: c.grade || 'Out of Range',
               fileName: c.file_name || null
-            };
-          });
+            });
+          }).filter(function(r) { return r !== null; });
           if (currentUser.role === 'admin') {
             // Keep any older local-only records that haven't been synced yet, without duplicates
             var serverTs = {};
@@ -5539,11 +5615,42 @@
       updateDashboard();
     }
 
+    var PENDING_KEY = 'kryfs_pending_sync';
+    function queuePendingSync(record, isEdit) {
+      try {
+        var list = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]');
+        if (!Array.isArray(list)) list = [];
+        list.push({ record: record, isEdit: !!isEdit });
+        localStorage.setItem(PENDING_KEY, JSON.stringify(list.slice(-50)));
+      } catch (e) {}
+    }
+    function flushPendingSync() {
+      var list;
+      try { list = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]'); } catch (e) { list = []; }
+      localStorage.removeItem(PENDING_KEY);
+      if (!Array.isArray(list) || !list.length) return Promise.resolve();
+      return list.reduce(function (p, item) {
+        return p.then(function () { return item && item.record ? syncCalculationToServer(item.record, item.isEdit) : null; });
+      }, Promise.resolve());
+    }
+
+    var sessionExpiredShown = false;
+    function sessionExpired() {
+      localStorage.removeItem('kryfs_auth_token');
+      if (sessionExpiredShown) return;
+      sessionExpiredShown = true;
+      currentUser = null;
+      showToast('warning', 'Your session has expired. Please sign in again.');
+      var lock = document.getElementById('lock-screen');
+      if (lock) lock.className = 'unauthorized';
+    }
+
     async function syncCalculationToServer(record, isEdit) {
       var token = getAuthToken();
-      if (!token || !record) return;
+      if (!record) return;
+      if (!token) { queuePendingSync(record, isEdit); return; }
       try {
-        await fetch('/api/calculations', {
+        var res = await fetch('/api/calculations', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -5570,7 +5677,15 @@
             deviceInfo: navigator.platform + ' | ' + navigator.userAgent.slice(0, 80)
           })
         });
+        if (res.status === 401) {
+          queuePendingSync(record, isEdit);
+          sessionExpired();
+        } else if (!res.ok) {
+          var err = await res.json().catch(function () { return {}; });
+          showToast('error', 'Not saved on server: ' + (err.error || ('error ' + res.status)));
+        }
       } catch (e) {
+        queuePendingSync(record, isEdit);
         console.warn('Could not sync calculation to server:', e);
       }
     }
@@ -5664,9 +5779,16 @@
         showToast('error', 'Full Name and Official Email are required.');
         return;
       }
-      if (!editId && (!password || password.length < 4)) {
-        showAdminMsg('Password (min 4 characters) is required for a new user.', true);
-        showToast('error', 'Password (min 4 chars) is required for a new user.');
+      var pwRule = 'Password needs at least 8 characters with letters and numbers.';
+      var pwWeak = function (p) { return p.length < 8 || !/[A-Za-z]/.test(p) || !/[0-9]/.test(p); };
+      if (!editId && (!password || pwWeak(password))) {
+        showAdminMsg(pwRule, true);
+        showToast('error', pwRule);
+        return;
+      }
+      if (editId && password && pwWeak(password)) {
+        showAdminMsg(pwRule, true);
+        showToast('error', pwRule);
         return;
       }
 
@@ -5686,6 +5808,7 @@
         });
         var data = await res.json().catch(function() { return {}; });
         if (res.ok) {
+          if (data.token) localStorage.setItem('kryfs_auth_token', data.token);
           var okText = editId ? 'User updated!' : ('User added: ' + email);
           showAdminMsg(okText, false);
           showToast('success', okText);
@@ -6063,7 +6186,7 @@ TYREE`;
           return;
         }
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        return pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise.then(function (pdf) {
+        return pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise.then(function (pdf) {
           container.innerHTML = '';
           for (var pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
             renderPDFPage(pdf, pageNum, container);

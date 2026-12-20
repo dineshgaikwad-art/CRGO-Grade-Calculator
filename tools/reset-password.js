@@ -12,8 +12,8 @@ if (!email) {
   console.error('usage: node tools\\reset-password.js <email> [newPassword]');
   process.exit(1);
 }
-if (given !== undefined && given.length < 6) {
-  console.error('Password must be at least 6 characters.');
+if (given !== undefined && (given.length < 8 || !/[A-Za-z]/.test(given) || !/[0-9]/.test(given))) {
+  console.error('Password must be at least 8 characters and contain letters and numbers.');
   process.exit(1);
 }
 
@@ -23,13 +23,15 @@ function hashPassword(password) {
   return `${salt}:${hash}`;
 }
 
-// Temporary password: 12 chars, no look-alike characters (0/O, 1/l/I)
+// Temporary password: 12 chars, no look-alike characters (0/O, 1/l/I), always letters and digits
 function tempPassword() {
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
-  const bytes = crypto.randomBytes(12);
-  let s = '';
-  for (const b of bytes) s += chars[b % chars.length];
-  return s;
+  for (;;) {
+    const bytes = crypto.randomBytes(12);
+    let s = '';
+    for (const b of bytes) s += chars[b % chars.length];
+    if (/[A-Za-z]/.test(s) && /[0-9]/.test(s)) return s;
+  }
 }
 
 const dbPath = path.join(process.cwd(), 'data', 'kryfs.db');
@@ -44,6 +46,9 @@ if (!user) {
 
 const password = given || tempPassword();
 db.prepare('UPDATE users SET password_hash = ?, is_active = 1 WHERE id = ?').run(hashPassword(password), user.id);
+// Sign the user out of every device (column exists once the server has started once)
+const cols = db.prepare('PRAGMA table_info(users)').all().map(c => c.name);
+if (cols.includes('token_version')) db.prepare('UPDATE users SET token_version = token_version + 1 WHERE id = ?').run(user.id);
 db.close();
 
 console.log(`Password reset for ${user.name} <${user.email}> (${user.role})`);
