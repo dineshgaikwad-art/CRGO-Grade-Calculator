@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kryfs-grade-calc-v106';
+const CACHE_NAME = 'kryfs-grade-calc-v107';
 const ASSETS = [
   './',
   './index.html',
@@ -52,8 +52,10 @@ self.addEventListener('fetch', function (e) {
     e.respondWith(
       fetch(e.request).then(function (networkResponse) {
         if (networkResponse && networkResponse.status === 200) {
+          // clone now: the original is handed to the page and its body gets read
+          var copy = networkResponse.clone();
           caches.open(CACHE_NAME).then(function (cache) {
-            cache.put(e.request, networkResponse.clone());
+            cache.put(e.request, copy);
           });
         }
         return networkResponse;

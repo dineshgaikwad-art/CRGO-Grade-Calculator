@@ -2,8 +2,8 @@
   "name": "KRYFS Grade Calculator of CRGO",
   "short_name": "KRYFS CRGO",
   "description": "Professional CRGO Grade Calculator — Shekhar Logic.App make Dinesh Calculate w/kg@1.7T and assign CRGO grade from PDF, image or Excel.",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0a0e1a",
@@ -16,13 +16,13 @@
   ],
   "icons": [
     {
-      "src": "/icon-192.png",
+      "src": "icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/icon-512.png",
+      "src": "icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
@@ -33,13 +33,13 @@
       "name": "Calculator",
       "short_name": "Calculate",
       "description": "Open Grade Calculator",
-      "url": "/#calculator"
+      "url": "./#calculator"
     },
     {
       "name": "Import File",
       "short_name": "Import",
       "description": "Import PDF or Image",
-      "url": "/#upload"
+      "url": "./#upload"
     }
   ]
 }
