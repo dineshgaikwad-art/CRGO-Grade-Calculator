@@ -91,6 +91,9 @@ function isHttpsRequest(req) {
 }
 
 function setSecurityHeaders(req, res) {
+  // Tells the page it is served by this server (login, shared history, AI, certificates).
+  // Without it (static hosting) the page runs in local mode.
+  res.setHeader('X-KRYFS-App', 'server');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'no-referrer');

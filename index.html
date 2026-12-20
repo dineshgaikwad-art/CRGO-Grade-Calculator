@@ -3286,6 +3286,7 @@
     function hideOCRStatus() { document.getElementById('ocr-status').classList.remove('visible'); }
 
     async function extractDiagramWithGemini(dataUrl, mimeType) {
+      if (LOCAL_MODE) return null; // no AI on a static site: the in-browser PDF/OCR reader is used
       try {
         showOCRStatus('Analyzing diagram with Gemini Vision AI...', 30);
         var response = await fetch('/api/extract-diagram', {
@@ -3783,16 +3784,6 @@
       return null;
     }
     function fillFromText(text) {
-      // Send raw OCR text to local server for debugging
-      fetch('./save_ocr', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'text/plain',
-          'Authorization': 'Bearer ' + getAuthToken()
-        },
-        body: text
-      }).catch(function(e) { console.warn('Log save skipped:', e); });
-
       // Normalize: collapse multiple spaces/newlines for easier matching
       var t = text.replace(/\r/g, '\n').replace(/[ \t\u00a0\xa0]+/g, ' ');
       var lines = text.split('\n').map(function(l) { return l.trim(); }).filter(Boolean);
@@ -5459,9 +5450,51 @@
       }
     }
 
+    // ── LOCAL MODE (static hosting, no app server) ─────────────────────
+    // On a static host there is no login, no shared history, no AI extraction and no
+    // certificates: the calculator, file import (read in the browser), history in this
+    // browser, exports, reference and curves still work.
+    var LOCAL_MODE = false;
+
+    async function hasAppServer() {
+      try {
+        var res = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
+        return res.headers.get('X-KRYFS-App') === 'server';
+      } catch (e) {
+        return true; // network error (e.g. offline): keep the normal sign-in behaviour
+      }
+    }
+
+    function applyLocalMode() {
+      LOCAL_MODE = true;
+      localStorage.removeItem('kryfs_auth_token');
+      localStorage.removeItem(PENDING_KEY);
+      currentUser = { name: 'Local', role: 'admin', localMode: true };
+      var lock = document.getElementById('lock-screen');
+      if (lock) lock.className = 'authorized';
+      var pill = document.getElementById('auth-user-pill');
+      if (pill) {
+        pill.style.display = 'inline-flex';
+        pill.title = 'No sign-in on this site. Calculations are saved only in this browser.';
+        pill.innerHTML = '<span style="font-size:11px;font-weight:800;color:#93c5fd;letter-spacing:0.4px;padding:2px 6px;">&#128187; LOCAL MODE</span>';
+      }
+      var adminTab = document.getElementById('tab-admin');
+      if (adminTab) adminTab.style.display = 'none';
+      var calcTab = document.getElementById('tab-calculator');
+      var upTab = document.getElementById('tab-upload');
+      if (calcTab) calcTab.style.display = 'inline-flex';
+      if (upTab) upTab.style.display = 'inline-flex';
+      renderHistory();
+      updateDashboard();
+    }
+
     async function initSecurity() {
       var token = getAuthToken();
       var lock = document.getElementById('lock-screen');
+      if (!(await hasAppServer())) {
+        applyLocalMode();
+        return;
+      }
       if (token) {
         try {
           var res = await fetch('/api/auth/me', { headers: { 'Authorization': 'Bearer ' + token } });
@@ -5646,6 +5679,7 @@
     }
 
     async function syncCalculationToServer(record, isEdit) {
+      if (LOCAL_MODE) return; // saved in this browser only
       var token = getAuthToken();
       if (!record) return;
       if (!token) { queuePendingSync(record, isEdit); return; }
@@ -6158,6 +6192,10 @@ TYREE`;
     }
 
     function openCert(name) {
+      if (LOCAL_MODE) {
+        showToast('info', 'MTC certificates are available only in the company app after sign-in.');
+        return;
+      }
       var modal = document.getElementById('lmtc-modal');
       var titleEl = document.getElementById('lmtc-modal-title');
       var container = document.getElementById('pdf-viewer-container');
