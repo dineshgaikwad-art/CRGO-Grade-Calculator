@@ -27,9 +27,9 @@ function hashPassword(password) {
 function tempPassword() {
   const chars = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
   for (;;) {
-    const bytes = crypto.randomBytes(12);
     let s = '';
-    for (const b of bytes) s += chars[b % chars.length];
+    // crypto.randomInt picks every character with equal probability (no modulo bias)
+    for (let i = 0; i < 12; i++) s += chars[crypto.randomInt(chars.length)];
     if (/[A-Za-z]/.test(s) && /[0-9]/.test(s)) return s;
   }
 }
