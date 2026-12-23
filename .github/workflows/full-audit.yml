@@ -1,0 +1,125 @@
+name: CRGO Consolidated Application Audit
+
+on:
+  push:
+    branches:
+      - stage
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-audit:
+    if: github.ref == 'refs/heads/stage'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    env:
+      PORT: '8091'
+      AUDIT_BASE_URL: http://127.0.0.1:8091
+      FORCE_HTTPS: 'false'
+      AI_ENABLED: 'false'
+      GEMINI_API_KEY: ''
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.15.1'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create report directory
+        run: mkdir -p full-audit-reports
+
+      - name: Start isolated application
+        run: |
+          TEST_DATA="$(mktemp -d)"
+          echo "DATA_DIR=$TEST_DATA" >> "$GITHUB_ENV"
+
+          DATA_DIR="$TEST_DATA" node server.js \
+            > full-audit-reports/server.log 2>&1 &
+
+          echo $! > /tmp/crgo-server.pid
+
+          for i in $(seq 1 30); do
+            if curl -fsS "$AUDIT_BASE_URL/healthz"; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          cat full-audit-reports/server.log
+          exit 1
+
+      - name: Runtime application audit
+        id: runtime
+        continue-on-error: true
+        run: |
+          node --test audit/runtime.test.cjs \
+            > full-audit-reports/runtime.tap 2>&1
+
+      - name: Code quality audit
+        id: lint
+        continue-on-error: true
+        run: |
+          npx --yes eslint@9.39.1 \
+            --no-config-lookup \
+            --config audit/eslint.config.mjs \
+            --format json server.js sw.js \
+            > full-audit-reports/eslint.json
+
+      - name: Browser and OWASP security audit
+        id: dynamic
+        continue-on-error: true
+        run: |
+          sed -i 's/\r$//' audit/dynamic.sh
+          chmod 777 full-audit-reports
+          bash audit/dynamic.sh
+
+      - name: Performance audit
+        id: performance
+        continue-on-error: true
+        run: |
+          sed -i 's/\r$//' audit/performance.sh
+          bash audit/performance.sh
+
+      - name: Stop test application
+        if: always()
+        run: |
+          if [ -f /tmp/crgo-server.pid ]; then
+            kill "$(cat /tmp/crgo-server.pid)" || true
+          fi
+
+      - name: Upload audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CRGO-Full-Audit-Reports
+          path: full-audit-reports/
+          retention-days: 14
+
+      - name: Verify audit results
+        if: always()
+        env:
+          RUNTIME: ${{ steps.runtime.outcome }}
+          LINT: ${{ steps.lint.outcome }}
+          DYNAMIC: ${{ steps.dynamic.outcome }}
+          PERFORMANCE: ${{ steps.performance.outcome }}
+        run: |
+          echo "Runtime Audit: $RUNTIME"
+          echo "Code Quality Audit: $LINT"
+          echo "Dynamic Audit: $DYNAMIC"
+          echo "Performance Audit: $PERFORMANCE"
+
+          test "$RUNTIME" = success
+          test "$LINT" = success
+          test "$DYNAMIC" = success
+          test "$PERFORMANCE" = success
