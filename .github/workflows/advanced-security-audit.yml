@@ -1,0 +1,189 @@
+name: CRGO Advanced Security Audit
+
+on:
+  push:
+    branches:
+      - stage
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  advanced-security:
+    if: github.ref == 'refs/heads/stage'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Prepare report directory
+        run: mkdir -p advanced-security-reports
+
+      # 1. Trivy vulnerability scanning
+      - name: Trivy filesystem security audit
+        id: trivy
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,secret,misconfig
+          format: json
+          output: advanced-security-reports/trivy-report.json
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          exit-code: '0'
+          skip-dirs: advanced-security-reports
+
+      # 2. GitHub Actions workflow security
+      - name: Install zizmor
+        run: pipx install zizmor
+
+      - name: GitHub Actions security audit
+        id: zizmor
+        continue-on-error: true
+        run: |
+          zizmor --offline \
+            --format json \
+            --no-exit-codes \
+            .github/workflows/ \
+            > advanced-security-reports/zizmor-report.json
+
+      # 3. Software Bill of Materials
+      - name: Generate software bill of materials
+        id: syft
+        continue-on-error: true
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: advanced-security-reports/sbom.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      # 4. SBOM vulnerability scanning
+      - name: Grype vulnerability audit
+        id: grype
+        continue-on-error: true
+        uses: anchore/scan-action@v6
+        with:
+          sbom: advanced-security-reports/sbom.json
+          fail-build: false
+          output-format: json
+
+      - name: Save Grype report
+        if: steps.grype.outcome == 'success'
+        env:
+          GRYPE_REPORT: ${{ steps.grype.outputs.json }}
+        run: |
+          test -s "$GRYPE_REPORT"
+          cp "$GRYPE_REPORT" \
+            advanced-security-reports/grype-report.json
+
+      # 5. Generate consolidated summary
+      - name: Generate security audit summary
+        if: always()
+        env:
+          TRIVY: ${{ steps.trivy.outcome }}
+          ZIZMOR: ${{ steps.zizmor.outcome }}
+          SYFT: ${{ steps.syft.outcome }}
+          GRYPE: ${{ steps.grype.outcome }}
+        run: |
+          {
+            echo "# CRGO Advanced Security Audit"
+            echo ""
+            echo "| Security Audit | Execution Status |"
+            echo "|---|---|"
+            echo "| Trivy | $TRIVY |"
+            echo "| zizmor | $ZIZMOR |"
+            echo "| Syft SBOM | $SYFT |"
+            echo "| Grype | $GRYPE |"
+            echo ""
+            echo "Successful execution does not mean"
+            echo "that no vulnerabilities were detected."
+          } > advanced-security-reports/audit-summary.md
+
+          cat advanced-security-reports/audit-summary.md \
+            >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload advanced security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CRGO-Advanced-Security-Reports
+          path: advanced-security-reports/
+          retention-days: 14
+
+      - name: Verify audit execution
+        if: always()
+        env:
+          TRIVY: ${{ steps.trivy.outcome }}
+          ZIZMOR: ${{ steps.zizmor.outcome }}
+          SYFT: ${{ steps.syft.outcome }}
+          GRYPE: ${{ steps.grype.outcome }}
+        run: |
+          FAILED=0
+
+          for RESULT in "$TRIVY" "$ZIZMOR" "$SYFT" "$GRYPE"
+          do
+            if [ "$RESULT" != "success" ]; then
+              FAILED=1
+            fi
+          done
+
+          for REPORT in \
+            trivy-report.json \
+            zizmor-report.json \
+            sbom.json \
+            grype-report.json
+          do
+            if [ ! -s "advanced-security-reports/$REPORT" ]; then
+              echo "::error::Missing report: $REPORT"
+              FAILED=1
+            fi
+          done
+
+          exit "$FAILED"
+
+  # 6. Advanced static application security testing
+  codeql:
+    name: CodeQL Security Analysis
+    if: github.ref == 'refs/heads/stage' && (github.event.repository.private == false || vars.ENABLE_CODEQL == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+
+      - name: Perform CodeQL security analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:javascript-typescript
+          output: codeql-reports
+
+      - name: Upload CodeQL reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CRGO-CodeQL-Security-Reports
+          path: codeql-reports/
+          retention-days: 14
