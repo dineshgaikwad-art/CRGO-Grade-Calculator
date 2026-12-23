@@ -301,11 +301,11 @@ jobs:
             -v "$PWD:/repo:ro" \
             ghcr.io/ossf/scorecard:v5.5.0 \
             --local=/repo \
-            --format=sarif \
-            > full-audit-reports/scorecard.sarif
+            --format=json \
+            > full-audit-reports/scorecard.json
 
-          test -s full-audit-reports/scorecard.sarif
-          python -c 'import json; d=json.load(open("full-audit-reports/scorecard.sarif")); assert d["version"] == "2.1.0" and isinstance(d["runs"], list)'
+          test -s full-audit-reports/scorecard.json
+          python -c 'import json; d=json.load(open("full-audit-reports/scorecard.json")); assert isinstance(d["checks"], list) and len(d["checks"]) > 0'
 
       # 19. Consolidated security audit reporting
       - name: Consolidate evidence
