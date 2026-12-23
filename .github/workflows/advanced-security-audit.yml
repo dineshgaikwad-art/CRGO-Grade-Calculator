@@ -1,9 +1,6 @@
 name: CRGO Advanced Security Audit
 
 on:
-  push:
-    branches:
-      - stage
   workflow_dispatch:
 
 permissions:

@@ -1,9 +1,6 @@
 name: CRGO Consolidated Application Audit
 
 on:
-  push:
-    branches:
-      - stage
   workflow_dispatch:
 
 permissions:

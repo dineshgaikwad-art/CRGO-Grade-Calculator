@@ -1,0 +1,315 @@
+name: CRGO Final Security Audit
+
+on:
+  push:
+    branches:
+      - stage
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full-audit:
+    if: github.ref == 'refs/heads/stage'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    env:
+      PORT: '8091'
+      AUDIT_BASE_URL: http://127.0.0.1:8091
+      FORCE_HTTPS: 'false'
+      AI_EXTRACTION_ENABLED: 'false'
+      GEMINI_API_KEY: ''
+      ADMIN_INIT_EMAIL: audit.admin@kryfs.com
+      ADMIN_INIT_NAME: Audit Administrator
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.15.1'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare isolated audit environment
+        run: |
+          mkdir -p full-audit-reports
+
+          TEST_DATA="$(mktemp -d)"
+          TEST_PASSWORD="Audit@$(openssl rand -hex 16)Aa1"
+          AUTH_KEY="$(openssl rand -hex 32)"
+
+          echo "::add-mask::$TEST_PASSWORD"
+          echo "::add-mask::$AUTH_KEY"
+
+          echo "DATA_DIR=$TEST_DATA" >> "$GITHUB_ENV"
+          echo "ADMIN_INIT_PASSWORD=$TEST_PASSWORD" >> "$GITHUB_ENV"
+          echo "AUTH_SECRET=$AUTH_KEY" >> "$GITHUB_ENV"
+
+      - name: Start isolated application
+        run: |
+          node server.js \
+            > full-audit-reports/server.log 2>&1 &
+
+          echo $! > /tmp/crgo-server.pid
+
+          for i in $(seq 1 30); do
+            if curl -fsS "$AUDIT_BASE_URL/healthz"; then
+              exit 0
+            fi
+            sleep 2
+          done
+
+          cat full-audit-reports/server.log
+          exit 1
+
+      - name: Runtime application audit
+        id: runtime
+        continue-on-error: true
+        run: |
+          node --test audit/runtime.test.cjs \
+            > full-audit-reports/runtime.tap 2>&1
+
+      - name: Authenticated security audit
+        id: authenticated
+        continue-on-error: true
+        run: |
+          node --test audit/authenticated.test.cjs \
+            > full-audit-reports/authenticated.tap 2>&1
+
+      - name: Extended API security tests
+        id: extended
+        continue-on-error: true
+        run: node --test audit/extended-security.test.cjs > full-audit-reports/extended.tap 2>&1
+
+      - name: SQLite security and recovery audit
+        id: database
+        continue-on-error: true
+        run: node audit/database-security.cjs > full-audit-reports/database.json
+
+      - name: Code quality audit
+        id: lint
+        continue-on-error: true
+        run: |
+          npx --yes eslint@9.39.1 \
+            --no-config-lookup \
+            --config audit/eslint.config.mjs \
+            --format json server.js sw.js \
+            > full-audit-reports/eslint.json
+
+      - name: Active passive and browser security audit
+        id: dynamic
+        continue-on-error: true
+        run: |
+          sed -i 's/\r$//' audit/dynamic.sh
+          chmod 777 full-audit-reports
+          bash audit/dynamic.sh
+
+      - name: Performance audit
+        id: performance
+        continue-on-error: true
+        run: |
+          sed -i 's/\r$//' audit/performance.sh
+          bash audit/performance.sh
+
+      - name: Stop test application
+        if: always()
+        run: |
+          if [ -f /tmp/crgo-server.pid ]; then
+            kill "$(cat /tmp/crgo-server.pid)" || true
+          fi
+
+      - name: Clear test credentials and database
+        if: always()
+        run: |
+          if [[ -n "${DATA_DIR:-}" && "$DATA_DIR" == /tmp/tmp.* ]]; then rm -rf -- "$DATA_DIR"; fi
+          printf 'ADMIN_INIT_PASSWORD=\nAUTH_SECRET=\n' >> "$GITHUB_ENV"
+
+      - name: Restore application dependency inventory
+        continue-on-error: true
+        run: npm ci
+
+      - name: Dependency Security Audit
+        id: npm_audit
+        continue-on-error: true
+        run: |
+          npm audit --json > full-audit-reports/npm-audit.json
+
+      - name: Source Code Security Audit
+        id: semgrep
+        continue-on-error: true
+        env:
+          SEMGREP_SEND_METRICS: "off"
+        run: |
+          python -m pip install semgrep
+          semgrep scan \
+            --config p/javascript \
+            --config p/owasp-top-ten \
+            --exclude full-audit-reports --metrics off \
+            --json \
+            --output full-audit-reports/semgrep.json
+
+      - name: Secret and Credential Audit
+        id: gitleaks
+        continue-on-error: true
+        run: |
+          docker run --rm \
+            -v "$PWD:/repo" \
+            ghcr.io/gitleaks/gitleaks:v8.24.3 \
+            git /repo \
+            --redact=100 \
+            --report-format json \
+            --report-path /repo/full-audit-reports/gitleaks.json
+
+      - name: JavaScript Syntax Audit
+        id: syntax_audit
+        continue-on-error: true
+        run: |
+          find . -type f -name '*.js' \
+            -not -path './node_modules/*' \
+            -not -path './.git/*' \
+            -print0 | xargs -0 -r -n1 node --check \
+            > full-audit-reports/syntax-audit.txt 2>&1
+
+      # 1. Trivy vulnerability scanning
+      - name: Trivy filesystem security audit
+        id: trivy
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@0.33.1
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig
+          format: json
+          output: full-audit-reports/trivy-report.json
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          exit-code: '0'
+          skip-dirs: full-audit-reports
+
+      # 2. GitHub Actions workflow security
+      - name: Install zizmor
+        continue-on-error: true
+        run: pipx install zizmor
+
+      - name: GitHub Actions security audit
+        id: zizmor
+        continue-on-error: true
+        run: |
+          zizmor --offline \
+            --format json \
+            --no-exit-codes \
+            .github/workflows/ \
+            > full-audit-reports/zizmor-report.json
+
+      # 3. Software Bill of Materials
+      - name: Generate software bill of materials
+        id: syft
+        continue-on-error: true
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: full-audit-reports/sbom.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      # 4. SBOM vulnerability scanning
+      - name: Grype vulnerability audit
+        id: grype
+        continue-on-error: true
+        uses: anchore/scan-action@v6
+        with:
+          sbom: full-audit-reports/sbom.json
+          fail-build: false
+          output-format: json
+
+      - name: Save Grype report
+        continue-on-error: true
+        if: steps.grype.outcome == 'success'
+        env:
+          GRYPE_REPORT: ${{ steps.grype.outputs.json }}
+        run: |
+          test -s "$GRYPE_REPORT"
+          cp "$GRYPE_REPORT" \
+            full-audit-reports/grype-report.json
+
+      - name: Dependency license inventory
+        id: licenses
+        continue-on-error: true
+        run: npx --yes license-checker@25.0.1 --json > full-audit-reports/licenses.json
+
+      - name: Initialize CodeQL (when licensed)
+        id: codeql_init
+        if: github.event.repository.private == false || vars.ENABLE_CODEQL == 'true'
+        continue-on-error: true
+        uses: github/codeql-action/init@v4
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+
+      - name: Analyze CodeQL locally
+        id: codeql
+        if: steps.codeql_init.outcome == 'success'
+        continue-on-error: true
+        uses: github/codeql-action/analyze@v4
+        with:
+          upload: never
+          output: full-audit-reports/codeql
+
+      - name: OpenSSF Scorecard (public repositories)
+        id: scorecard
+        if: github.event.repository.private == false
+        continue-on-error: true
+        uses: ossf/scorecard-action@v2.4.2
+        with:
+          results_file: full-audit-reports/scorecard.sarif
+          results_format: sarif
+          publish_results: false
+
+      - name: Consolidate evidence
+        if: always()
+        env:
+          AUDIT_RUNTIME: ${{ steps.runtime.outcome }}
+          AUDIT_AUTHENTICATED: ${{ steps.authenticated.outcome }}
+          AUDIT_EXTENDED: ${{ steps.extended.outcome }}
+          AUDIT_DATABASE: ${{ steps.database.outcome }}
+          AUDIT_LINT: ${{ steps.lint.outcome }}
+          AUDIT_DYNAMIC: ${{ steps.dynamic.outcome }}
+          AUDIT_PERFORMANCE: ${{ steps.performance.outcome }}
+          AUDIT_NPM_AUDIT: ${{ steps.npm_audit.outcome }}
+          AUDIT_SEMGREP: ${{ steps.semgrep.outcome }}
+          AUDIT_GITLEAKS: ${{ steps.gitleaks.outcome }}
+          AUDIT_SYNTAX_AUDIT: ${{ steps.syntax_audit.outcome }}
+          AUDIT_TRIVY: ${{ steps.trivy.outcome }}
+          AUDIT_ZIZMOR: ${{ steps.zizmor.outcome }}
+          AUDIT_SYFT: ${{ steps.syft.outcome }}
+          AUDIT_GRYPE: ${{ steps.grype.outcome }}
+          AUDIT_LICENSES: ${{ steps.licenses.outcome }}
+          AUDIT_CODEQL: ${{ steps.codeql.outcome }}
+          AUDIT_SCORECARD: ${{ steps.scorecard.outcome }}
+        run: |
+          node audit/generate-report.cjs
+          cat full-audit-reports/final-summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload final evidence package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CRGO-Final-Security-Reports
+          path: full-audit-reports/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Verify evidence completeness
+        if: always()
+        run: |
+          node -e "const r=require('./full-audit-reports/final-status.json'); process.exit(r.incomplete ? 1 : 0)"

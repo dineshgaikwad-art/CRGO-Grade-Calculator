@@ -1,9 +1,7 @@
 name: CRGO Grade Calculator Security Audit
 
 on:
-  push:
-    branches:
-      - stage
+  workflow_dispatch:
 
 permissions:
   contents: read
