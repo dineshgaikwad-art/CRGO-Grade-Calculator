@@ -13,7 +13,7 @@ jobs:
   full-audit:
     if: github.ref == 'refs/heads/stage'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
 
     env:
       PORT: '8091'
@@ -21,6 +21,8 @@ jobs:
       FORCE_HTTPS: 'false'
       AI_ENABLED: 'false'
       GEMINI_API_KEY: ''
+      ADMIN_INIT_EMAIL: audit.admin@kryfs.com
+      ADMIN_INIT_NAME: Audit Administrator
 
     steps:
       - name: Checkout source code
@@ -36,15 +38,24 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Create report directory
-        run: mkdir -p full-audit-reports
+      - name: Prepare isolated audit environment
+        run: |
+          mkdir -p full-audit-reports
+
+          TEST_DATA="$(mktemp -d)"
+          TEST_PASSWORD="Audit@$(openssl rand -hex 16)Aa1"
+          AUTH_KEY="$(openssl rand -hex 32)"
+
+          echo "::add-mask::$TEST_PASSWORD"
+          echo "::add-mask::$AUTH_KEY"
+
+          echo "DATA_DIR=$TEST_DATA" >> "$GITHUB_ENV"
+          echo "ADMIN_INIT_PASSWORD=$TEST_PASSWORD" >> "$GITHUB_ENV"
+          echo "AUTH_SECRET=$AUTH_KEY" >> "$GITHUB_ENV"
 
       - name: Start isolated application
         run: |
-          TEST_DATA="$(mktemp -d)"
-          echo "DATA_DIR=$TEST_DATA" >> "$GITHUB_ENV"
-
-          DATA_DIR="$TEST_DATA" node server.js \
+          node server.js \
             > full-audit-reports/server.log 2>&1 &
 
           echo $! > /tmp/crgo-server.pid
@@ -66,6 +77,13 @@ jobs:
           node --test audit/runtime.test.cjs \
             > full-audit-reports/runtime.tap 2>&1
 
+      - name: Authenticated security audit
+        id: authenticated
+        continue-on-error: true
+        run: |
+          node --test audit/authenticated.test.cjs \
+            > full-audit-reports/authenticated.tap 2>&1
+
       - name: Code quality audit
         id: lint
         continue-on-error: true
@@ -76,7 +94,7 @@ jobs:
             --format json server.js sw.js \
             > full-audit-reports/eslint.json
 
-      - name: Browser and OWASP security audit
+      - name: Active passive and browser security audit
         id: dynamic
         continue-on-error: true
         run: |
@@ -98,6 +116,32 @@ jobs:
             kill "$(cat /tmp/crgo-server.pid)" || true
           fi
 
+      - name: Generate consolidated audit summary
+        if: always()
+        env:
+          RUNTIME: ${{ steps.runtime.outcome }}
+          AUTHENTICATED: ${{ steps.authenticated.outcome }}
+          LINT: ${{ steps.lint.outcome }}
+          DYNAMIC: ${{ steps.dynamic.outcome }}
+          PERFORMANCE: ${{ steps.performance.outcome }}
+        run: |
+          mkdir -p full-audit-reports
+
+          {
+            echo "# CRGO Consolidated Application Audit"
+            echo ""
+            echo "| Audit Category | Result |"
+            echo "|---|---|"
+            echo "| Runtime API Audit | $RUNTIME |"
+            echo "| Authenticated Security Audit | $AUTHENTICATED |"
+            echo "| Code Quality Audit | $LINT |"
+            echo "| Dynamic and Browser Audit | $DYNAMIC |"
+            echo "| Performance Audit | $PERFORMANCE |"
+          } > full-audit-reports/audit-summary.md
+
+          cat full-audit-reports/audit-summary.md \
+            >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload audit reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -110,16 +154,23 @@ jobs:
         if: always()
         env:
           RUNTIME: ${{ steps.runtime.outcome }}
+          AUTHENTICATED: ${{ steps.authenticated.outcome }}
           LINT: ${{ steps.lint.outcome }}
           DYNAMIC: ${{ steps.dynamic.outcome }}
           PERFORMANCE: ${{ steps.performance.outcome }}
         run: |
-          echo "Runtime Audit: $RUNTIME"
-          echo "Code Quality Audit: $LINT"
-          echo "Dynamic Audit: $DYNAMIC"
-          echo "Performance Audit: $PERFORMANCE"
+          FAILED=0
 
-          test "$RUNTIME" = success
-          test "$LINT" = success
-          test "$DYNAMIC" = success
-          test "$PERFORMANCE" = success
+          for RESULT in \
+            "$RUNTIME" \
+            "$AUTHENTICATED" \
+            "$LINT" \
+            "$DYNAMIC" \
+            "$PERFORMANCE"
+          do
+            if [ "$RESULT" != "success" ]; then
+              FAILED=1
+            fi
+          done
+
+          exit "$FAILED"
