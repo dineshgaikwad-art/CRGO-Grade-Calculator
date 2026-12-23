@@ -71,6 +71,7 @@ jobs:
           cat full-audit-reports/server.log
           exit 1
 
+      # 1. Runtime API security testing
       - name: Runtime application audit
         id: runtime
         continue-on-error: true
@@ -78,6 +79,7 @@ jobs:
           node --test audit/runtime.test.cjs \
             > full-audit-reports/runtime.tap 2>&1
 
+      # 2. Authentication and authorization testing
       - name: Authenticated security audit
         id: authenticated
         continue-on-error: true
@@ -85,16 +87,23 @@ jobs:
           node --test audit/authenticated.test.cjs \
             > full-audit-reports/authenticated.tap 2>&1
 
+      # 3. Extended API security testing
       - name: Extended API security tests
         id: extended
         continue-on-error: true
-        run: node --test audit/extended-security.test.cjs > full-audit-reports/extended.tap 2>&1
+        run: |
+          node --test audit/extended-security.test.cjs \
+            > full-audit-reports/extended.tap 2>&1
 
+      # 4. Database security and recovery testing
       - name: SQLite security and recovery audit
         id: database
         continue-on-error: true
-        run: node audit/database-security.cjs > full-audit-reports/database.json
+        run: |
+          node audit/database-security.cjs \
+            > full-audit-reports/database.json
 
+      # 5. Code quality testing
       - name: Code quality audit
         id: lint
         continue-on-error: true
@@ -105,6 +114,7 @@ jobs:
             --format json server.js sw.js \
             > full-audit-reports/eslint.json
 
+      # 6. Passive DAST, active DAST and browser testing
       - name: Active passive and browser security audit
         id: dynamic
         continue-on-error: true
@@ -113,6 +123,7 @@ jobs:
           chmod 777 full-audit-reports
           bash audit/dynamic.sh
 
+      # 7. Performance and load testing
       - name: Performance audit
         id: performance
         continue-on-error: true
@@ -130,19 +141,26 @@ jobs:
       - name: Clear test credentials and database
         if: always()
         run: |
-          if [[ -n "${DATA_DIR:-}" && "$DATA_DIR" == /tmp/tmp.* ]]; then rm -rf -- "$DATA_DIR"; fi
-          printf 'ADMIN_INIT_PASSWORD=\nAUTH_SECRET=\n' >> "$GITHUB_ENV"
+          if [[ -n "${DATA_DIR:-}" && "$DATA_DIR" == /tmp/tmp.* ]]; then
+            rm -rf -- "$DATA_DIR"
+          fi
+
+          printf 'ADMIN_INIT_PASSWORD=\nAUTH_SECRET=\n' \
+            >> "$GITHUB_ENV"
 
       - name: Restore application dependency inventory
         continue-on-error: true
         run: npm ci
 
+      # 8. Dependency vulnerability scanning
       - name: Dependency Security Audit
         id: npm_audit
         continue-on-error: true
         run: |
-          npm audit --json > full-audit-reports/npm-audit.json
+          npm audit --json \
+            > full-audit-reports/npm-audit.json
 
+      # 9. Static application security testing
       - name: Source Code Security Audit
         id: semgrep
         continue-on-error: true
@@ -150,13 +168,16 @@ jobs:
           SEMGREP_SEND_METRICS: "off"
         run: |
           python -m pip install semgrep
+
           semgrep scan \
             --config p/javascript \
             --config p/owasp-top-ten \
-            --exclude full-audit-reports --metrics off \
+            --exclude full-audit-reports \
+            --metrics off \
             --json \
             --output full-audit-reports/semgrep.json
 
+      # 10. Secret and credential scanning
       - name: Secret and Credential Audit
         id: gitleaks
         continue-on-error: true
@@ -169,6 +190,7 @@ jobs:
             --report-format json \
             --report-path /repo/full-audit-reports/gitleaks.json
 
+      # 11. JavaScript syntax security checks
       - name: JavaScript Syntax Audit
         id: syntax_audit
         continue-on-error: true
@@ -179,11 +201,11 @@ jobs:
             -print0 | xargs -0 -r -n1 node --check \
             > full-audit-reports/syntax-audit.txt 2>&1
 
-      # 1. Trivy vulnerability scanning
+      # 12. Trivy vulnerability and configuration scanning
       - name: Trivy filesystem security audit
         id: trivy
         continue-on-error: true
-        uses: aquasecurity/trivy-action@0.33.1
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -194,7 +216,7 @@ jobs:
           exit-code: '0'
           skip-dirs: full-audit-reports
 
-      # 2. GitHub Actions workflow security
+      # 13. GitHub Actions workflow security
       - name: Install zizmor
         continue-on-error: true
         run: pipx install zizmor
@@ -209,7 +231,7 @@ jobs:
             .github/workflows/ \
             > full-audit-reports/zizmor-report.json
 
-      # 3. Software Bill of Materials
+      # 14. Software Bill of Materials
       - name: Generate software bill of materials
         id: syft
         continue-on-error: true
@@ -221,7 +243,7 @@ jobs:
           upload-artifact: false
           upload-release-assets: false
 
-      # 4. SBOM vulnerability scanning
+      # 15. Software component vulnerability scanning
       - name: Grype vulnerability audit
         id: grype
         continue-on-error: true
@@ -238,14 +260,19 @@ jobs:
           GRYPE_REPORT: ${{ steps.grype.outputs.json }}
         run: |
           test -s "$GRYPE_REPORT"
+
           cp "$GRYPE_REPORT" \
             full-audit-reports/grype-report.json
 
+      # 16. Dependency license inventory
       - name: Dependency license inventory
         id: licenses
         continue-on-error: true
-        run: npx --yes license-checker@25.0.1 --json > full-audit-reports/licenses.json
+        run: |
+          npx --yes license-checker@25.0.1 --json \
+            > full-audit-reports/licenses.json
 
+      # 17. Advanced static analysis using CodeQL
       - name: Initialize CodeQL (when licensed)
         id: codeql_init
         if: github.event.repository.private == false || vars.ENABLE_CODEQL == 'true'
@@ -265,6 +292,7 @@ jobs:
           upload: never
           output: full-audit-reports/codeql
 
+      # 18. Software supply chain security
       - name: OpenSSF Scorecard (public repositories)
         id: scorecard
         if: github.event.repository.private == false
@@ -275,6 +303,7 @@ jobs:
           results_format: sarif
           publish_results: false
 
+      # 19. Consolidated security audit reporting
       - name: Consolidate evidence
         if: always()
         env:
@@ -298,8 +327,11 @@ jobs:
           AUDIT_SCORECARD: ${{ steps.scorecard.outcome }}
         run: |
           node audit/generate-report.cjs
-          cat full-audit-reports/final-summary.md >> "$GITHUB_STEP_SUMMARY"
 
+          cat full-audit-reports/final-summary.md \
+            >> "$GITHUB_STEP_SUMMARY"
+
+      # 20. Upload all security evidence in one ZIP
       - name: Upload final evidence package
         if: always()
         uses: actions/upload-artifact@v4
@@ -309,6 +341,7 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+      # 21. Verify report completeness
       - name: Verify evidence completeness
         if: always()
         run: |
