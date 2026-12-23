@@ -293,15 +293,19 @@ jobs:
           output: full-audit-reports/codeql
 
       # 18. Software supply chain security
-      - name: OpenSSF Scorecard (public repositories)
+      - name: OpenSSF Scorecard security audit
         id: scorecard
-        if: github.event.repository.private == false
         continue-on-error: true
-        uses: ossf/scorecard-action@v2.4.2
-        with:
-          results_file: full-audit-reports/scorecard.sarif
-          results_format: sarif
-          publish_results: false
+        run: |
+          docker run --rm \
+            -v "$PWD:/repo:ro" \
+            ghcr.io/ossf/scorecard:v5.5.0 \
+            --local=/repo \
+            --format=sarif \
+            > full-audit-reports/scorecard.sarif
+
+          test -s full-audit-reports/scorecard.sarif
+          python -c 'import json; d=json.load(open("full-audit-reports/scorecard.sarif")); assert d["version"] == "2.1.0" and isinstance(d["runs"], list)'
 
       # 19. Consolidated security audit reporting
       - name: Consolidate evidence
