@@ -1,0 +1,2 @@
+# Third-party files are checked with Subresource Integrity: keep their bytes exactly as downloaded
+vendor/** -text
