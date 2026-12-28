@@ -5,7 +5,8 @@
   "description": "CRGO grade calculator: single-page app with a dependency-free Node.js server",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test test/extractor.test.js"
   },
   "engines": {
     "node": ">=22.13"

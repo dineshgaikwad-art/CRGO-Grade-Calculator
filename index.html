@@ -19,33 +19,18 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
 
   <!-- External Libraries -->
-  <!-- Libraries are pinned and checked with Subresource Integrity (the browser refuses a changed file) -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
-    integrity="sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e" crossorigin="anonymous"></script>
+  <!-- PDF reader and OCR engine are served from this site (vendor/, see vendor/VERSIONS.txt):
+       drawings are read inside the browser and no third-party code runs to read them.
+       Every library is pinned and checked with Subresource Integrity. -->
+  <!-- PDF reader is an ES module: it sets the global pdfjsLib itself before any file is picked -->
+  <script type="module" src="vendor/pdfjs/pdf.min.mjs"
+    integrity="sha384-z/XbAtvhBXJoK+yvYimnFuTCF6/2wTCDSIFD09/HtIfwFtvDKOMdAe5Z3wOChkmW"></script>
+  <script src="vendor/tesseract/tesseract.min.js" integrity="sha384-2BQ3U3OdKOb0Uczxqr41I9UvZkzr4V9Hv8uSzMMZAlmhsFClvdZX5wi5fDCzG+tM"></script>
+  <script src="extractor.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"
     integrity="sha384-EnyY0/GSHQGSxSgMwaIPzSESbqoOLSexfnSMN2AP+39Ckmn92stwABZynq1JyzdT" crossorigin="anonymous"></script>
-  <!-- Tesseract OCR: primary CDN with auto-fallback -->
   <script>
-    function loadTesseract() {
-      var TESSERACT_SRI = 'sha384-llrj4SUC221pVa/E3xKZwmp2zd8q9ReUcs9N37u6A5pQhjiymLsQRg+1AysLVKOZ';
-      var s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@4.1.1/dist/tesseract.min.js';
-      s.integrity = TESSERACT_SRI;
-      s.crossOrigin = 'anonymous';
-      s.onerror = function () {
-        // Fallback to unpkg if jsdelivr fails
-        var s2 = document.createElement('script');
-        s2.src = 'https://unpkg.com/tesseract.js@4.1.1/dist/tesseract.min.js';
-        s2.integrity = TESSERACT_SRI;
-        s2.crossOrigin = 'anonymous';
-        s2.onerror = function () {
-          console.warn('Tesseract OCR could not load. Image OCR will be unavailable.');
-        };
-        document.head.appendChild(s2);
-      };
-      document.head.appendChild(s);
-    }
-    loadTesseract();
+    var PDF_WORKER_SRC = new URL('vendor/pdfjs/pdf.worker.min.mjs', location.href).href;
   </script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap"
     rel="stylesheet" />
@@ -893,6 +878,37 @@
       display: block;
     }
 
+    /* Import: which values were read, which need checking, which must be typed */
+    input.imp-ok { border-color: rgba(6, 214, 160, 0.6) !important; }
+    input.imp-check { border: 2px solid var(--gold) !important; background: rgba(255, 209, 102, 0.10) !important; }
+    input.req-missing { border: 2px solid var(--accent) !important; background: rgba(230, 57, 70, 0.12) !important; }
+    input.imp-missing { border: 2px solid var(--accent) !important; background: rgba(230, 57, 70, 0.12) !important; }
+    input.imp-missing::placeholder { color: var(--accent2); font-weight: 700; opacity: 1; }
+    .imp-note { display: block; font-size: 11px; margin-top: 4px; line-height: 1.35; word-break: break-word; }
+    .imp-note:empty { display: none; }
+    .imp-note-ok { color: var(--green); }
+    .imp-note-check { color: var(--gold); font-weight: 600; }
+    .imp-note-missing { color: var(--accent2); font-weight: 700; }
+    .import-notice { display: none; margin: 0 0 14px; padding: 12px 16px; border-radius: 12px; font-size: 13px; font-weight: 700; line-height: 1.45; }
+    .import-notice.missing { background: rgba(230, 57, 70, 0.12); border: 1px solid rgba(230, 57, 70, 0.45); color: var(--accent2); }
+    .import-notice.check { background: rgba(255, 209, 102, 0.12); border: 1px solid rgba(255, 209, 102, 0.45); color: var(--gold); }
+    .import-notice.ready { background: rgba(6, 214, 160, 0.12); border: 1px solid rgba(6, 214, 160, 0.4); color: var(--green); }
+    .imp-sum-head { font-size: 12px; font-weight: 800; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 10px; }
+    .imp-sum-row { display: grid; grid-template-columns: 24px minmax(120px, 170px) minmax(90px, 150px) 1fr; gap: 8px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+    .imp-sum-name { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .imp-sum-val { font-size: 14px; font-weight: 800; }
+    .imp-sum-val.imp-ok { color: var(--green); }
+    .imp-sum-val.imp-check { color: var(--gold); }
+    .imp-sum-val.imp-missing { color: var(--accent2); }
+    .imp-sum-src { font-size: 11px; color: var(--muted); word-break: break-word; }
+    .imp-sum-spec, .imp-sum-warn { margin-top: 10px; font-size: 12px; font-weight: 700; }
+    .imp-sum-spec { color: var(--muted); }
+    .imp-sum-warn { color: var(--gold); }
+    @media (max-width: 640px) {
+      .imp-sum-row { grid-template-columns: 22px 1fr; }
+      .imp-sum-val, .imp-sum-src { grid-column: 2; }
+    }
+
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -974,7 +990,7 @@
       }
 
       header img[alt="KRYFS Logo"] {
-        height: 30px !important;
+        height: 40px !important;
       }
 
       .header-center .header-badge {
@@ -1044,7 +1060,7 @@
       pointer-events: none;
     }
     #splash-screen img {
-      max-height: 52px;
+      max-height: 76px;
       margin-bottom: 8px;
     }
     #splash-screen .splash-title {
@@ -1219,7 +1235,7 @@
 
     <!-- Right: PNG logo image -->
     <div style="display: flex; justify-content: flex-end;">
-      <img src="logo.png" alt="KRYFS Logo" style="height: 48px; width: auto; filter: drop-shadow(0 0 8px rgba(255,255,255,0.05));" />
+      <img src="logo.png" alt="KRYFS Logo" style="height: 62px; width: auto; filter: drop-shadow(0 0 8px rgba(255,255,255,0.05));" />
     </div>
   </header>
 
@@ -1398,6 +1414,7 @@
         <div class="formula-note">BF = Building Factor (interpolated from KRYFS table) &middot; Frequency = 50 Hz
           &middot; Material = CRGO</div>
       </div>
+      <div id="import-notice" class="import-notice" role="status" aria-live="polite"></div>
       <div class="form-card">
         <div class="form-grid">
           <div class="form-group">
@@ -1411,12 +1428,12 @@
           </div>
           <div class="form-group">
             <label>Frequency (Hz)</label>
-            <input id="f-freq" type="number" placeholder="Enter manually (e.g. 50 or 60)" style="color:var(--text)" oninput="calculateEMF()" />
+            <input id="f-freq" type="number" placeholder="Enter manually (e.g. 50 or 60)" style="color:var(--text)" oninput="calculateEMF(this)" />
             <span class="hint" id="freq-hint">50 Hz standard (or 60 Hz for Export)</span>
           </div>
           <div class="form-group">
             <label class="primary-label">Flux Density (Tesla)</label>
-            <input id="f-flux" type="number" step="0.01" placeholder="e.g. 1.54" oninput="calculateEMF()" />
+            <input id="f-flux" type="number" step="0.01" placeholder="e.g. 1.54" oninput="calculateEMF(this)" />
             <span class="hint">Design flux density in Tesla (info only)</span>
           </div>
           <div class="form-group">
@@ -1431,14 +1448,14 @@
           </div>
           <div class="form-group">
             <label>Volts/Turn (V/T)</label>
-            <input id="f-vturn" type="number" step="0.001" placeholder="e.g. 37.03" oninput="calculateEMF()" />
+            <input id="f-vturn" type="number" step="0.001" placeholder="e.g. 37.03" oninput="calculateEMF(this)" />
             <span class="hint" id="vturn-hint">Volts per single winding turn</span>
           </div>
           <div class="form-group">
             <label>Core Area (mm2/cm2)</label>
             <div style="display:flex; gap:8px;">
-              <input id="f-area" type="number" step="0.01" placeholder="e.g. 970" oninput="calculateEMF(); updateEstimatedRating();" style="flex:1;" />
-              <select id="f-area-unit" onchange="calculateEMF(); updateEstimatedRating();" style="width:80px; font-weight:700;">
+              <input id="f-area" type="number" step="0.01" placeholder="e.g. 970" oninput="calculateEMF(this); updateEstimatedRating();" style="flex:1;" />
+              <select id="f-area-unit" onchange="calculateEMF(this); updateEstimatedRating();" style="width:80px; font-weight:700;">
                 <option value="cm2">cm²</option>
                 <option value="mm2">mm²</option>
               </select>
@@ -1907,7 +1924,7 @@
     }
 
     // ── SAFE TEXT HELPERS ────────────────────────────────────────────
-    // Everything shown in the page that came from a user, a drawing, the AI or the
+    // Everything shown in the page that came from a user, a drawing or the
     // server goes through these, so it is always displayed as text, never run.
     function escapeHtml(str) {
       return String(str == null ? '' : str)
@@ -2006,6 +2023,45 @@
       }
     }
 
+    var REQUIRED_FIELDS = [
+      ['f-cust', 'Customer Name'],
+      ['f-cwt', 'Core Weight (kg)'],
+      ['f-nll', 'No-Load Loss (W)'],
+      ['f-flux', 'Flux Density (T)'],
+      ['f-freq', 'Frequency (Hz)']
+    ];
+
+    // Marks every missing or impossible value at once and tells the user which ones
+    function checkRequiredFields(cust, coreWt, nll, flux) {
+      var freqRaw = document.getElementById('f-freq').value.trim();
+      var freq = parseFloat(freqRaw);
+      var missing = [];
+      var wrong = [];
+      REQUIRED_FIELDS.forEach(function (f) { var el = document.getElementById(f[0]); if (el) el.classList.remove('req-missing'); });
+      function bad(id) { var el = document.getElementById(id); if (el) el.classList.add('req-missing'); }
+      REQUIRED_FIELDS.forEach(function (f) {
+        var id = f[0];
+        var empty = id === 'f-cust' ? !cust
+          : id === 'f-cwt' ? !(coreWt > 0)
+          : id === 'f-nll' ? !(nll > 0)
+          : id === 'f-flux' ? !(flux > 0)
+          : !freqRaw;
+        if (empty) { missing.push(f[1]); bad(id); }
+      });
+      if (flux > 0 && (flux < 1.0 || flux > 2.0)) { wrong.push('Flux Density ' + flux + ' T looks wrong (normal 1.3 – 1.9 T)'); bad('f-flux'); }
+      if (freqRaw && freq !== 50 && freq !== 60) { wrong.push('Frequency must be 50 or 60 Hz'); bad('f-freq'); }
+      if (!missing.length && !wrong.length) return true;
+
+      var msg = missing.length ? 'Data missing: ' + missing.join(', ') + '. Please fill ' + (missing.length > 1 ? 'these fields' : 'this field') + ' to calculate the grade.' : '';
+      if (wrong.length) msg += (msg ? ' ' : '') + wrong.join('. ') + '.';
+      showToast('error', msg);
+      var box = document.getElementById('import-notice');
+      if (box) { box.className = 'import-notice missing'; box.textContent = msg; box.style.display = 'block'; }
+      var first = document.querySelector('.req-missing');
+      if (first) first.focus();
+      return false;
+    }
+
     function calculate() {
       var flux = parseFloat(document.getElementById('f-flux').value);
       var coreWt = parseFloat(document.getElementById('f-cwt').value);
@@ -2015,17 +2071,10 @@
       var cust = custEl ? cleanText(custEl.value, 120) : '';
       var rating = parseFloat(document.getElementById('f-rating').value) || null;
 
-      if (!cust) {
-        showToast('error', 'Customer Name is mandatory! Please enter Cust Name.');
-        if (custEl) {
-          custEl.style.borderColor = 'var(--accent)';
-          custEl.focus();
-        }
-        return;
-      }
-      if (custEl) custEl.style.borderColor = '';
-      if (!coreWt || !nll) { showToast('warning', 'Please enter Core Weight and NLL.'); return; }
-      if (coreWt <= 0 || nll <= 0) { showToast('error', 'Values must be positive.'); return; }
+      // Every value the grade depends on must be entered: nothing is assumed
+      if (!checkRequiredFields(cust, coreWt, nll, flux)) return;
+      var reqBox = document.getElementById('import-notice');
+      if (reqBox && /\b(ready|missing)\b/.test(reqBox.className)) { reqBox.style.display = 'none'; reqBox.textContent = ''; }
 
       var bf = getBF(coreWt);
       
@@ -2462,6 +2511,7 @@
       var h = kryfsHistory.find(function(x) { return x.ts === ts; });
       if (!h) return;
       editingHistoryTs = ts;
+      clearVTHints();
       document.getElementById('f-flux').value = (h.flux && h.flux !== '—') ? h.flux : '';
       document.getElementById('f-cwt').value = h.coreWt || '';
       document.getElementById('f-nll').value = h.nll || '';
@@ -2498,87 +2548,120 @@
       showToast('info', 'Record deleted.');
     }
 
-    function calculateEMF() {
+    // Flux, Volts/Turn and Area are tied by E = 4.44 f B A. When two of them are known
+    // the third is filled in (gold). A value the app filled in is remembered, so it is
+    // never mistaken for the user's own value on the next keystroke, and a value the
+    // user typed is never overwritten.
+    function emfIsAuto(el) {
+      return el.dataset.autoVal !== undefined && el.dataset.autoVal === el.value.trim();
+    }
+    function emfSetAuto(el, value) {
+      el.value = value;
+      el.dataset.autoVal = el.value.trim();
+      el.classList.remove('req-missing');
+      el.style.color = 'var(--gold)';
+      el.style.fontWeight = '700';
+    }
+
+    function calculateEMF(src) {
       var fluxEl = document.getElementById('f-flux');
       var vturnEl = document.getElementById('f-vturn');
       var areaEl = document.getElementById('f-area');
-      var unit = document.getElementById('f-area-unit').value;
+      var unitEl = document.getElementById('f-area-unit');
       var freq = parseFloat(document.getElementById('f-freq').value) || 50;
 
-      var fluxRaw = fluxEl.value.trim();
-      var vturnRaw = vturnEl.value.trim();
-      var areaRaw = areaEl.value.trim();
+      // the field being typed in is the user's own value from now on
+      if (src === fluxEl || src === vturnEl || src === areaEl) delete src.dataset.autoVal;
+      // a field the user has just emptied is left empty so they can type their own value
+      var keepEmpty = (src === fluxEl || src === vturnEl || src === areaEl) && !src.value.trim() ? src : null;
 
-      var flux = fluxRaw ? parseFloat(fluxRaw) : NaN;
-      var vturn = vturnRaw ? parseFloat(vturnRaw) : NaN;
-      var area = areaRaw ? parseFloat(areaRaw) : NaN;
-
-      if (!isNaN(area) && area > 5000 && unit !== 'mm2') {
-        unit = 'mm2';
-        document.getElementById('f-area-unit').value = 'mm2';
+      function given(el) {
+        if (emfIsAuto(el)) return NaN;
+        var raw = el.value.trim();
+        var v = raw ? parseFloat(raw) : NaN;
+        return (v > 0) ? v : NaN;
       }
+      var flux = given(fluxEl);
+      var vturn = given(vturnEl);
+      var area = given(areaEl);
 
-      fluxEl.style.color = '';
-      fluxEl.style.fontWeight = '';
-      vturnEl.style.color = '';
-      vturnEl.style.fontWeight = '';
-      areaEl.style.color = '';
-      areaEl.style.fontWeight = '';
+      // no transformer core is over 5000 cm2: such a number is in mm2. If the user picks cm2
+      // for it, the number is converted (101303 mm2 -> 1013.03 cm2); if they type it with cm2
+      // selected, the unit goes back to mm2.
+      var unitNote = '';
+      if (!isNaN(area) && area > 5000 && unitEl.value !== 'mm2') {
+        if (src === unitEl) {
+          var conv = Math.round(area) === area ? String(area / 100) : (area / 100).toFixed(2);
+          unitNote = '⚡ Converted ' + area + ' mm² = ' + conv + ' cm²';
+          areaEl.value = conv; area = parseFloat(conv);
+        } else {
+          unitEl.value = 'mm2';
+          unitNote = '⚠ ' + area + ' is too large for cm² – kept as mm²';
+        }
+      }
+      var unit = unitEl.value;
+      var areaCm2 = isNaN(area) ? NaN : (unit === 'mm2' ? area / 100 : area);
 
+      // reset looks and hints
+      [fluxEl, vturnEl, areaEl].forEach(function (el) { el.style.color = ''; el.style.fontWeight = ''; });
       var fluxHint = fluxEl.nextElementSibling;
-      if (fluxHint && fluxHint.classList.contains('hint')) {
-        fluxHint.textContent = 'Design flux density in Tesla (info only)';
-      }
+      var hasFluxHint = fluxHint && fluxHint.classList.contains('hint');
+      if (hasFluxHint) fluxHint.textContent = 'Design flux density in Tesla (info only)';
       var vturnHint = document.getElementById('vturn-hint');
-      if (vturnHint) {
-        vturnHint.textContent = 'Volts per single winding turn';
-      }
+      if (vturnHint) vturnHint.textContent = 'Volts per single winding turn';
       var areaHint = document.getElementById('area-hint');
-      if (areaHint) {
-        areaHint.textContent = 'Net core sectional area';
+      if (areaHint) areaHint.textContent = 'Net core sectional area';
+      function goldHint(el, text) {
+        if (!el) return;
+        el.textContent = '';
+        var sp = document.createElement('span');
+        sp.style.color = 'var(--gold)';
+        sp.textContent = text;
+        el.appendChild(sp);
+      }
+      if (unitNote) goldHint(areaHint, unitNote);
+
+      var target = null;
+      if (keepEmpty) {
+        // nothing is filled in while the user is clearing a field
+      } else if (isNaN(flux) && !isNaN(vturn) && !isNaN(areaCm2)) {
+        var b = (vturn * 10000) / (4.44 * freq * areaCm2);
+        emfSetAuto(fluxEl, b.toFixed(3));
+        target = fluxEl;
+        if (hasFluxHint) {
+          goldHint(fluxHint, (b < 1.0 || b > 2.0)
+            ? '⚠ Calculated ' + b.toFixed(3) + ' T looks wrong – check V/T and area unit (cm²/mm²)'
+            : '⚡ Calculated from Volts/Turn & Area');
+        }
+      } else if (isNaN(vturn) && !isNaN(flux) && !isNaN(areaCm2)) {
+        var vt = (4.44 * freq * flux * areaCm2) / 10000;
+        emfSetAuto(vturnEl, vt.toFixed(4));
+        target = vturnEl;
+        goldHint(vturnHint, '⚡ Calculated from Flux & Area');
+      } else if (isNaN(area) && !isNaN(flux) && !isNaN(vturn)) {
+        var aCm2 = (vturn * 10000) / (4.44 * freq * flux);
+        emfSetAuto(areaEl, (unit === 'mm2' ? aCm2 * 100 : aCm2).toFixed(2));
+        target = areaEl;
+        goldHint(areaHint, '⚡ Calculated from Flux & Volts/Turn');
+      } else if (!isNaN(flux) && !isNaN(vturn) && !isNaN(areaCm2)) {
+        // all three typed by the user: never overwrite, only point out a mismatch
+        var expected = (4.44 * freq * flux * areaCm2) / 10000;
+        if (Math.abs(vturn - expected) / expected > 0.03) {
+          goldHint(vturnHint, '⚠ Flux & Area give ' + expected.toFixed(4) + ' V – please check');
+        }
       }
 
-      // Case 1: Volts/Turn & Area -> Calculate Flux
-      if (isNaN(flux) && !isNaN(vturn) && !isNaN(area) && area > 0) {
-        var areaCm2 = (unit === 'mm2') ? area / 100 : area;
-        var calculatedFlux = (vturn * 10000) / (4.44 * freq * areaCm2);
-        fluxEl.value = calculatedFlux.toFixed(3);
-        fluxEl.style.color = 'var(--gold)';
-        fluxEl.style.fontWeight = '700';
-        if (fluxHint && fluxHint.classList.contains('hint')) {
-          fluxHint.innerHTML = '<span style="color:var(--gold)">⚡ Calculated from Volts/Turn & Area</span>';
-        }
-      }
-      // Case 2: Flux & Area -> Calculate / Recalculate Volts/Turn
-      else if (!isNaN(flux) && !isNaN(area) && area > 0) {
-        var areaCm2 = (unit === 'mm2') ? area / 100 : area;
-        var calculatedVturn = (4.44 * freq * flux * areaCm2) / 10000;
-        if (isNaN(vturn) || vturn > 200 || Math.abs(vturn - calculatedVturn) > 2) {
-          vturnEl.value = calculatedVturn.toFixed(4);
-          vturnEl.style.color = 'var(--gold)';
-          vturnEl.style.fontWeight = '700';
-          if (vturnHint) {
-            vturnHint.innerHTML = '<span style="color:var(--gold)">⚡ Calculated from Flux & Area (' + calculatedVturn.toFixed(4) + ' V)</span>';
-          }
-        }
-      }
-      // Case 3: Flux & Volts/Turn -> Calculate Area
-      else if (!isNaN(flux) && !isNaN(vturn) && isNaN(area) && flux > 0) {
-        var calculatedAreaCm2 = (vturn * 10000) / (4.44 * freq * flux);
-        var calculatedArea = (unit === 'mm2') ? calculatedAreaCm2 * 100 : calculatedAreaCm2;
-        areaEl.value = calculatedArea.toFixed(2);
-        areaEl.style.color = 'var(--gold)';
-        areaEl.style.fontWeight = '700';
-        if (areaHint) {
-          areaHint.innerHTML = '<span style="color:var(--gold)">⚡ Calculated from Flux & Volts/Turn</span>';
-        }
-      }
+      // a value filled in earlier whose inputs are gone (or changed role) is removed
+      [fluxEl, vturnEl, areaEl].forEach(function (el) {
+        if (el !== target && emfIsAuto(el)) { el.value = ''; delete el.dataset.autoVal; }
+      });
     }
 
     function clearVTHints() {
       ['f-flux', 'f-vturn', 'f-area'].forEach(function (id) {
         var el = document.getElementById(id);
         if (el) {
+          delete el.dataset.autoVal;
           el.style.color = '';
           el.style.fontWeight = '';
           var hint = el.nextElementSibling;
@@ -2606,32 +2689,10 @@
       }
     }
 
-    function updateEstimatedRating() {
-      var cw = parseFloat(document.getElementById('f-cwt').value);
-      var area = parseFloat(document.getElementById('f-area').value);
-      var unit = document.getElementById('f-area-unit').value;
-      var ratingInput = document.getElementById('f-rating');
-      var rHint = document.getElementById('rating-hint');
-      
-      if (!ratingInput) return;
-      if (ratingInput.dataset.manual === 'true') return;
-
-      var estRating = null;
-      if (!isNaN(cw) && cw >= 50) {
-        estRating = snapToStandardRating(cw);
-      } else if (!isNaN(area) && area > 0) {
-        var areaCm2 = (unit === 'mm2') ? area / 100 : area;
-        var est = Math.round(Math.pow(areaCm2 / 6.5, 2));
-        estRating = snapToStandardRating(est);
-      }
-
-      if (estRating && estRating >= 100) {
-        ratingInput.value = estRating;
-        ratingInput.style.color = 'var(--gold)';
-        ratingInput.style.fontWeight = '700';
-        if (rHint) rHint.innerHTML = '<span style="color:var(--gold);font-weight:700">⚡ Calculated / Estimated from Core Weight (' + estRating + ' KVA)</span>';
-      }
-    }
+    // Called when weight or area change. The rating is only taken from the drawing or typed
+    // in; it is not estimated from the core weight (it does not enter the grade, and a
+    // guessed rating would mislead).
+    function updateEstimatedRating() {}
 
     function resetExtractionSummary() {
       var el = document.getElementById('extracted-preview');
@@ -2659,8 +2720,9 @@
       el.classList.add('visible');
     }
 
-    function clearForm() {
+    function clearForm(silent) {
       editingHistoryTs = null;
+      if (typeof clearImportMarks === 'function') clearImportMarks();
       ['f-flux', 'f-cwt', 'f-nll', 'f-ref', 'f-cust', 'f-rating', 'f-vturn', 'f-area', 'f-freq'].forEach(function (id) {
         var el = document.getElementById(id);
         if (el) {
@@ -2700,7 +2762,7 @@
         inlineResult.style.background = 'rgba(255,255,255,0.03)';
       }
 
-      showToast('info', 'Form cleared');
+      if (!silent) showToast('info', 'Form cleared');
     }
 
     function clearHistory() {
@@ -3263,20 +3325,6 @@
     function dropFile(e) { e.preventDefault(); dragLeave(); var f = e.dataTransfer.files[0]; if (f) processFile(f); }
     function handleFile(e) { var f = e.target.files[0]; if (f) processFile(f); }
 
-    function processFile(file) {
-      currentUploadedFile = {
-        name: file.name,
-        type: file.type,
-        blob: file
-      };
-      var ext = file.name.split('.').pop().toLowerCase();
-      showOCRStatus('Reading: ' + file.name, 10);
-      if (ext === 'pdf') readPDF(file);
-      else if (file.type.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'jfif', 'bmp', 'gif', 'tiff'].indexOf(ext) !== -1) readImage(file);
-      else if (ext === 'xls' || ext === 'xlsx') readExcel(file);
-      else showToast('error', 'Unsupported file type: ' + ext);
-    }
-
     function showOCRStatus(msg, pct) {
       var el = document.getElementById('ocr-status');
       el.classList.add('visible');
@@ -3285,2025 +3333,505 @@
     }
     function hideOCRStatus() { document.getElementById('ocr-status').classList.remove('visible'); }
 
-    async function extractDiagramWithGemini(dataUrl, mimeType) {
-      if (LOCAL_MODE) return null; // no AI on a static site: the in-browser PDF/OCR reader is used
-      try {
-        showOCRStatus('Analyzing diagram with Gemini Vision AI...', 30);
-        var response = await fetch('/api/extract-diagram', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + getAuthToken()
-          },
-          body: JSON.stringify({ imageBase64: dataUrl, mimeType: mimeType || 'image/png' })
-        });
-        
-        if (!response.ok) {
-          var errJson = await response.json().catch(function() { return {}; });
-          console.warn("Gemini API endpoint returned status:", response.status, errJson);
+    // ── DIAGRAM IMPORT ───────────────────────────────────────────────
+    // The drawing is read inside the browser: text PDFs through pdf.js, scans and photos
+    // through the bundled OCR engine, Excel through its cells. extractor.js pairs each
+    // value with the label printed next to it. A value is never guessed: a field that
+    // cannot be read stays empty and is marked for manual entry.
+    var IMPORT_MAX_BYTES = 30 * 1024 * 1024;
+    var IMPORT_MAX_TEXT_PAGES = 40;
+    var IMPORT_MAX_OCR_PAGES = 3;
+    var IMPORT_MAX_IMAGE_SIDE = 3400;
+    var OCR_BASE = new URL('vendor/tesseract/', location.href).href;
+    var ocrWorkerPromise = null;
+    var ocrProgressHandler = null;
+
+    var IMPORT_FIELDS = {
+      cwt: { id: 'f-cwt', label: 'Core Weight (kg)', unit: 'kg', essential: true },
+      nll: { id: 'f-nll', label: 'No-Load Loss (W)', unit: 'W', essential: true },
+      flux: { id: 'f-flux', label: 'Flux Density (T)', unit: 'T', essential: true },
+      freq: { id: 'f-freq', label: 'Frequency (Hz)', unit: 'Hz' },
+      rating: { id: 'f-rating', label: 'Rating (KVA)', unit: 'KVA' },
+      vturn: { id: 'f-vturn', label: 'Volts/Turn', unit: 'V' },
+      area: { id: 'f-area', label: 'Core Area', unit: '' }
+    };
+
+    function createOcrWorker(withProgress) {
+      return Tesseract.createWorker('eng', 1, {
+        workerPath: OCR_BASE + 'worker.min.js',
+        corePath: OCR_BASE + 'core',
+        langPath: OCR_BASE + 'lang',
+        workerBlobURL: false,
+        gzip: true,
+        logger: function (m) { if (withProgress && ocrProgressHandler) ocrProgressHandler(m); }
+      }).then(function (w) {
+        return w.setParameters({ tessedit_pageseg_mode: '11', preserve_interword_spaces: '1', user_defined_dpi: '300' }).then(function () { return w; });
+      });
+    }
+
+    function getOcrWorker() {
+      if (ocrWorkerPromise) return ocrWorkerPromise;
+      if (typeof Tesseract === 'undefined') return Promise.reject(new Error('OCR engine not loaded'));
+      ocrWorkerPromise = createOcrWorker(true).catch(function (e) { ocrWorkerPromise = null; throw e; });
+      return ocrWorkerPromise;
+    }
+
+    // A second worker lets two scanned pages be read at the same time on computers with
+    // enough processor cores. Each page is still read whole, exactly as with one worker.
+    var ocrHelperPromise = null;
+    function getOcrHelper() {
+      if ((navigator.hardwareConcurrency || 2) < 4) return Promise.resolve(null);
+      if (!ocrHelperPromise) {
+        ocrHelperPromise = createOcrWorker(false).catch(function (e) {
+          console.warn('Second OCR worker not available:', e);
+          ocrHelperPromise = null;
           return null;
-        }
-
-        var data = await response.json();
-        if (data && typeof data === 'object') {
-          console.log("Gemini Vision AI Extracted JSON:", data);
-          return data;
-        }
-        return null;
-      } catch (err) {
-        console.warn("Gemini API call failed, falling back to regex parser:", err.message);
-        return null;
+        });
       }
+      return ocrHelperPromise;
     }
 
-    function beautifyExtractedJSON(data) {
-      if (!data || typeof data !== 'object') return data;
-      
-      // 1. Standardize & Sanitize Customer Master Name
-      var masterMap = {
-        'shilchar': 'SHILCHAR TECHNOLOGIES LIMITED',
-        'indotech': 'INDO TECH TRANSFORMERS LIMITED',
-        'indo tech': 'INDO TECH TRANSFORMERS LIMITED',
-        'ornet': 'ORNET TRANSFORMERS',
-        'sgb': 'SGB INDIA TRANSFORMERS',
-        'esennar': 'ESENNAR TRANSFORMERS',
-        'mahati': 'MAHATI INDUSTRIES',
-        'tyree': 'TYREE TRANSFORMERS',
-        'hitachi': 'HITACHI ENERGY TRANSFORMERS',
-        'kamath': 'KAMATH TRANSFORMERS',
-        'wilson': 'WILSON TRANSFORMERS',
-        'trafo': 'TRAFO POWER ELECTRICALS',
-        'geniusbos': 'GENIUSBOS'
+    async function ocrRead(worker, img) {
+      var res = await worker.recognize(img, {}, { blocks: true, text: false });
+      return KryfsExtract.tokensFromOcrBlocks(res.data.blocks, 30);
+    }
+
+    function makeCanvas(w, h) {
+      var c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(w));
+      c.height = Math.max(1, Math.round(h));
+      return c;
+    }
+
+    // Grey, slightly sharper copy for OCR, scaled so the long side is `side` pixels
+    function ocrCopy(src, side, deg) {
+      var s = side / Math.max(src.width, src.height);
+      var w = src.width * s, h = src.height * s;
+      var swap = deg % 180 !== 0;
+      var c = makeCanvas(swap ? h : w, swap ? w : h);
+      var g = c.getContext('2d');
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, c.width, c.height);
+      g.filter = 'grayscale(1) contrast(1.35)';
+      g.translate(c.width / 2, c.height / 2);
+      g.rotate(deg * Math.PI / 180);
+      g.drawImage(src, -w / 2, -h / 2, w, h);
+      return c;
+    }
+
+    // Scans are often sideways. A quick low-resolution read in each direction shows
+    // which way the text runs: real words come back with high confidence.
+    function orientationScore(blocks) {
+      var score = 0;
+      KryfsExtract.tokensFromOcrBlocks(blocks).forEach(function (w) {
+        if (w.conf >= 70 && /^[A-Za-z]{3,}[.:]?$/.test(w.t)) {
+          score += w.t.length;
+          if (/^(weight|total|loss|losses|flux|density|tesla|watts|core|rating|frequency|kgs?|nll)\b/i.test(w.t)) score += 15;
+        }
+      });
+      return score;
+    }
+
+    async function ocrCanvas(src, label, pctFrom, pctTo, useWorker) {
+      var mainWorker = await getOcrWorker();
+      var worker = useWorker || mainWorker;
+      var primary = worker === mainWorker; // only the main worker reports progress
+      var span = pctTo - pctFrom;
+      if (primary) ocrProgressHandler = null;
+      var tries = [0, 90, 270, 180];
+      var best = { deg: 0, score: -1 };
+      // Measured on real drawings: the right direction scores 88 – 862, wrong ones 0 – 36
+      for (var i = 0; i < tries.length; i++) {
+        if (i === 3 && best.score >= 60) break;
+        showOCRStatus(label + ': finding page direction...', pctFrom + span * 0.05 * (i + 1));
+        var probe = await worker.recognize(ocrCopy(src, 1500, tries[i]), {}, { blocks: true, text: false });
+        var sc = orientationScore(probe.data.blocks);
+        if (sc > best.score) best = { deg: tries[i], score: sc };
+        if (sc >= 80) break; // this direction clearly reads as text
+      }
+      var side = Math.min(IMPORT_MAX_IMAGE_SIDE, Math.max(2400, Math.max(src.width, src.height)));
+      if (primary) ocrProgressHandler = function (m) {
+        if (m.status === 'recognizing text') showOCRStatus(label + ': reading text ' + Math.round(m.progress * 100) + '%', pctFrom + span * (0.25 + 0.75 * m.progress));
       };
-      
-      if (data.custName && data.custName !== '—') {
-        var key = String(data.custName).toLowerCase().replace(/[^a-z0-9]/g, '');
-        for (var k in masterMap) {
-          if (key.indexOf(k) >= 0) {
-            data.custName = masterMap[k];
-            break;
-          }
-        }
+      try {
+        return await ocrRead(worker, ocrCopy(src, side, best.deg));
+      } finally {
+        if (primary) ocrProgressHandler = null;
       }
-
-      // 2. Validate & Enforce Core Area Units (mm2 vs cm2 vs dm2)
-      if (data.coreAreaCm2 && data.coreAreaCm2 > 0 && data.coreAreaCm2 < 25) {
-        // European standard (e.g. SGB) provides core cross-section in dm2 (decimeter square). 1 dm2 = 100 cm2.
-        data.coreAreaCm2 = parseFloat((data.coreAreaCm2 * 100).toFixed(2));
-        data.areaUnit = 'cm2';
-      } else if (data.coreAreaCm2 && data.coreAreaCm2 > 5000) {
-        data.areaUnit = 'mm2';
-      } else {
-        data.areaUnit = data.areaUnit || 'cm2';
-      }
-
-      // 3. Bidirectional EMF Recalculations for V/T, Flux, or Area
-      var freq = data.frequencyHz || 50;
-      var areaCm2 = (data.areaUnit === 'mm2') ? data.coreAreaCm2 / 100 : data.coreAreaCm2;
-      
-      if (data.fluxDensityTesla && areaCm2 > 0) {
-        var calcVT = (4.44 * freq * data.fluxDensityTesla * areaCm2) / 10000;
-        if (!data.voltsPerTurn || data.voltsPerTurn > 200 || Math.abs(data.voltsPerTurn - calcVT) > 2) {
-          data.voltsPerTurn = parseFloat(calcVT.toFixed(4));
-        }
-      } else if (data.voltsPerTurn && areaCm2 > 0 && !data.fluxDensityTesla) {
-        var calcFlux = (data.voltsPerTurn * 10000) / (4.44 * freq * areaCm2);
-        if (calcFlux >= 1.0 && calcFlux <= 2.2) {
-          data.fluxDensityTesla = parseFloat(calcFlux.toFixed(3));
-        }
-      }
-
-      // 4. Rating Snap to Standard KVA (Handling Core-Only Drawings)
-      if (!data.ratingKva || data.ratingKva < 100) {
-        console.log("Core-only drawing detected. Rating KVA omitted from sheet.");
-        if (data.coreWeightKg >= 50) {
-          data.ratingKva = snapToStandardRating(data.coreWeightKg);
-        }
-      } else if (data.ratingKva) {
-        data.ratingKva = snapToStandardRating(data.ratingKva);
-      }
-
-      console.log("💎 Beautified Extracted JSON Payload:", JSON.stringify(data, null, 2));
-      return data;
     }
 
-    function populateFromGeminiJSON(data) {
-      if (!data) return false;
-      data = beautifyExtractedJSON(data);
-
-      clearForm();
-
-      var summary = [];
-      var filled = 0;
-      var essentialCount = 0;
-
-      // ── 1. ESSENTIAL: Flux Density (Tesla) ──
-      if (data.fluxDensityTesla !== null && data.fluxDensityTesla !== undefined && !isNaN(data.fluxDensityTesla) && data.fluxDensityTesla > 0) {
-        document.getElementById('f-flux').value = data.fluxDensityTesla;
-        document.getElementById('f-flux').style.color = '';
-        document.getElementById('f-flux').style.fontWeight = '';
-        summary.push({ label: 'Flux Density (Tesla)', val: data.fluxDensityTesla + ' T', ok: true, essential: true });
-        filled++;
-        essentialCount++;
-      } else {
-        document.getElementById('f-flux').value = '';
-        summary.push({ label: 'Flux Density (Tesla)', val: 'Not found — enter manually', ok: false, essential: true });
-      }
-
-      // ── 2. ESSENTIAL: Total Core Weight (kg) ──
-      if (data.coreWeightKg !== null && data.coreWeightKg !== undefined && !isNaN(data.coreWeightKg) && data.coreWeightKg > 0) {
-        document.getElementById('f-cwt').value = data.coreWeightKg;
-        updateBFPreview();
-        summary.push({ label: 'Total Core Weight (kg)', val: data.coreWeightKg + ' kg', ok: true, essential: true });
-        filled++;
-        essentialCount++;
-      } else {
-        document.getElementById('f-cwt').value = '';
-        summary.push({ label: 'Total Core Weight (kg)', val: 'Not found — enter manually', ok: false, essential: true });
-      }
-
-      // ── 3. ESSENTIAL: No-Load Loss (Watts) ──
-      var nllEl = document.getElementById('f-nll');
-      var nllHint = document.getElementById('nll-hint');
-      if (data.noLoadLossWatts !== null && data.noLoadLossWatts !== undefined && !isNaN(data.noLoadLossWatts) && data.noLoadLossWatts > 0) {
-        nllEl.value = data.noLoadLossWatts;
-        nllEl.style.border = '';
-        nllEl.style.background = '';
-        if (nllHint) nllHint.textContent = 'No-Load Loss extracted from drawing';
-        summary.push({ label: 'No-Load Loss (NLL Watts)', val: data.noLoadLossWatts + ' W', ok: true, essential: true });
-        filled++;
-        essentialCount++;
-      } else {
-        nllEl.value = '';
-        nllEl.style.border = '2px solid var(--gold)';
-        nllEl.style.background = 'rgba(255, 209, 102, 0.15)';
-        var approxMin = (data.ratingKva > 0) ? Math.round(data.ratingKva * 0.65) : 350;
-        var approxMax = (data.ratingKva > 0) ? Math.round(data.ratingKva * 0.95) : 850;
-        if (nllHint) nllHint.innerHTML = '<span style="color:var(--gold);font-weight:700">⚠️ NLL not found. Expected: ' + approxMin + '–' + approxMax + ' W — Enter manually</span>';
-        summary.push({ label: 'No-Load Loss (NLL Watts)', val: 'Not found — enter manually', ok: false, essential: true });
-      }
-
-      // ── SUPPORTING: Rating (KVA) ──
-      if (data.ratingKva !== null && data.ratingKva !== undefined && !isNaN(data.ratingKva) && data.ratingKva > 0) {
-        document.getElementById('f-rating').value = data.ratingKva;
-        document.getElementById('f-rating').style.color = '';
-        document.getElementById('f-rating').style.fontWeight = '';
-        summary.push({ label: 'Rating (KVA)', val: data.ratingKva + ' KVA', ok: true, essential: false });
-        filled++;
-      } else {
-        document.getElementById('f-rating').value = '';
-        summary.push({ label: 'Rating (KVA)', val: 'Optional / Auto-Estimated', ok: false, essential: false });
-      }
-
-      // ── SUPPORTING: Volts / Turn ──
-      if (data.voltsPerTurn !== null && data.voltsPerTurn !== undefined && !isNaN(data.voltsPerTurn) && data.voltsPerTurn > 0) {
-        document.getElementById('f-vturn').value = data.voltsPerTurn;
-        document.getElementById('f-vturn').style.color = '';
-        document.getElementById('f-vturn').style.fontWeight = '';
-        summary.push({ label: 'Volts/Turn (V/T)', val: data.voltsPerTurn + ' V', ok: true, essential: false });
-        filled++;
-      } else {
-        document.getElementById('f-vturn').value = '';
-        summary.push({ label: 'Volts/Turn (V/T)', val: 'Optional / Calculated via EMF', ok: false, essential: false });
-      }
-
-      // ── SUPPORTING: Core Area ──
-      if (data.coreAreaCm2 !== null && data.coreAreaCm2 !== undefined && !isNaN(data.coreAreaCm2) && data.coreAreaCm2 > 0) {
-        document.getElementById('f-area').value = data.coreAreaCm2;
-        var aUnit = data.areaUnit || 'cm2';
-        document.getElementById('f-area-unit').value = aUnit;
-        summary.push({ label: 'Core Area', val: data.coreAreaCm2 + ' ' + (aUnit === 'mm2' ? 'mm²' : 'cm²'), ok: true, essential: false });
-        filled++;
-      } else {
-        document.getElementById('f-area').value = '';
-        summary.push({ label: 'Core Area', val: 'Optional / Derived', ok: false, essential: false });
-      }
-
-      // ── SUPPORTING: Reference & Customer ──
-      if (data.refNo) {
-        document.getElementById('f-ref').value = data.refNo;
-        summary.push({ label: 'Reference No', val: data.refNo, ok: true, essential: false });
-      } else {
-        summary.push({ label: 'Reference No', val: 'Optional', ok: false, essential: false });
-      }
-      if (data.custName && data.custName !== '—') {
-        document.getElementById('f-cust').value = data.custName;
-        if (typeof registerCustomCustomer === 'function') registerCustomCustomer(data.custName);
-        summary.push({ label: 'Customer Name', val: data.custName, ok: true, essential: false });
-      } else {
-        summary.push({ label: 'Customer Name', val: 'Optional', ok: false, essential: false });
-      }
-
-      // ── SUPPORTING: Steel Grade ──
-      if (data.steelGrade) {
-        summary.push({ label: 'Drawing Specified Grade', val: data.steelGrade, ok: true, essential: false });
-      }
-
-      // ── SUPPORTING: Frequency ──
-      var freqHint = document.getElementById('freq-hint');
-      var freqInput = document.getElementById('f-freq');
-      var finalFreq = data.frequencyHz || 50;
-      freqInput.value = finalFreq;
-      if (data.frequencyHz) {
-        freqInput.style.color = '';
-        freqInput.style.fontWeight = '';
-        if (freqHint) freqHint.textContent = finalFreq + ' Hz (Extracted from drawing)';
-        summary.push({ label: 'Frequency', val: finalFreq + ' Hz (Extracted)', ok: true, essential: false });
-      } else {
-        freqInput.style.color = 'var(--gold)';
-        freqInput.style.fontWeight = '700';
-        if (freqHint) freqHint.innerHTML = '<span style="color:var(--gold);font-weight:700">⚡ Standard 50 Hz Default (Not in drawing — edit if 60 Hz)</span>';
-        summary.push({ label: 'Frequency', val: '50 Hz (Default)', ok: true, essential: false });
-      }
-
-      // ── Show Extraction Summary card ──
-      showExtractionSummary(summary, filled, essentialCount);
-
-      // ── Trigger Calculator Update ──
-      if (filled > 0) {
-        updateBFPreview();
-        calculateEMF();
-        updateEstimatedRating();
-        
-        // Auto-switch to calculator tab
-        setTimeout(function () {
-          switchTab('calculator');
-          if (essentialCount === 3) {
-            calculate(); // Auto-calculate Grade immediately when all 3 essential fields are found!
-            showToast('success', '🎯 All 3 Essential Fields (Flux, Weight, NLL) Ready! Grade Calculated.');
-          } else {
-            showToast('info', '✅ Extracted ' + filled + ' field(s). Enter missing essential field to calculate.');
-          }
-        }, 1100);
-        return true;
-      }
-      return false;
+    function knownCustomerNames() {
+      // The customer directory of this app (including customers added by users)
+      return (typeof CUSTOMER_MASTERS !== 'undefined' ? CUSTOMER_MASTERS : [])
+        .map(function (c) { return c && c.name; })
+        .filter(function (n) { return typeof n === 'string' && n.trim(); });
     }
 
+    function processFile(file) {
+      if (!file) return;
+      if (file.size > IMPORT_MAX_BYTES) {
+        showToast('error', 'File is larger than 30 MB. Please use a smaller file.');
+        return;
+      }
+      currentUploadedFile = { name: file.name, type: file.type, blob: file };
+      var ext = (file.name.split('.').pop() || '').toLowerCase();
+      var job;
+      showOCRStatus('Reading: ' + file.name, 5);
+      if (ext === 'pdf' || file.type === 'application/pdf') job = readPDF(file);
+      else if (/^image\//.test(file.type) || ['jpg', 'jpeg', 'png', 'webp', 'jfif', 'bmp', 'gif'].indexOf(ext) !== -1) job = readImage(file);
+      else if (ext === 'xls' || ext === 'xlsx') job = readExcel(file);
+      else { hideOCRStatus(); showToast('error', 'Unsupported file type: ' + ext); return; }
+      job.catch(function (e) {
+        console.warn('Import failed:', e);
+        hideOCRStatus();
+        showImportResult(null, { failed: true, reason: (e && e.message) || 'unknown error' });
+      });
+    }
+
+    // The PDF reader is an ES module and may still be loading right after the page opens
+    function waitForPdfLib(ms) {
+      return new Promise(function (resolve) {
+        var end = Date.now() + ms;
+        (function check() {
+          if (typeof pdfjsLib !== 'undefined' || Date.now() > end) return resolve(typeof pdfjsLib !== 'undefined');
+          setTimeout(check, 100);
+        })();
+      });
+    }
 
     async function readPDF(file) {
-      try {
-        showOCRStatus('Analyzing PDF with Gemini AI...', 25);
-
-        // Priority 1: Send original digital/vector PDF directly to Gemini AI
-        try {
-          var pdfBase64 = await new Promise(function (resolve, reject) {
-            var reader = new FileReader();
-            reader.onload = function (e) { resolve(e.target.result); };
-            reader.onerror = reject;
-            reader.readAsDataURL(file);
-          });
-
-          if (pdfBase64) {
-            var geminiData = await extractDiagramWithGemini(pdfBase64, 'application/pdf');
-            if (geminiData && populateFromGeminiJSON(geminiData)) {
-              showOCRStatus('Extracted via Gemini AI!', 100);
-              showToast('success', 'PDF diagram successfully extracted using Gemini AI!');
-              setTimeout(hideOCRStatus, 1500);
-              return;
-            }
-          }
-        } catch (errPdfDirect) {
-          console.warn('Direct PDF Gemini AI attempt failed:', errPdfDirect);
-        }
-
-        // Priority 2: Render Page 1 to Canvas (optimized JPEG) for Gemini Vision AI fallback
-        var dataUrl1 = null;
-        if (typeof pdfjsLib !== 'undefined') {
-          try {
-            showOCRStatus('Rendering PDF page for Vision AI...', 40);
-            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-            var ab = await file.arrayBuffer();
-            var pdf = await pdfjsLib.getDocument({ data: ab, isEvalSupported: false }).promise;
-
-            var page1 = await pdf.getPage(1);
-            var baseVp = page1.getViewport({ scale: 1.0 });
-            var targetScale = Math.min(2.0, 2400 / Math.max(baseVp.width, baseVp.height));
-            var viewport1 = page1.getViewport({ scale: Math.max(1.0, targetScale) });
-            var canvas1 = document.createElement('canvas');
-            var ctx1 = canvas1.getContext('2d');
-            canvas1.width = viewport1.width;
-            canvas1.height = viewport1.height;
-            await page1.render({ canvasContext: ctx1, viewport: viewport1 }).promise;
-            dataUrl1 = canvas1.toDataURL('image/jpeg', 0.88);
-
-            var geminiData2 = await extractDiagramWithGemini(dataUrl1, 'image/jpeg');
-            if (geminiData2 && populateFromGeminiJSON(geminiData2)) {
-              showOCRStatus('Extracted via Gemini Vision AI!', 100);
-              showToast('success', 'Diagram extracted using Gemini AI!');
-              setTimeout(hideOCRStatus, 1500);
-              return;
-            }
-          } catch (errRender) {
-            console.warn('Rendered page Vision AI attempt failed:', errRender);
-          }
-        }
-
-        // Fallback to client-side text extraction & Tesseract OCR if Gemini API fails or returns null
-        showOCRStatus('Parsing digital text...', 50);
-        var text = '';
-        if (typeof pdfjsLib !== 'undefined') {
-          var ab2 = await file.arrayBuffer();
-          var pdf2 = await pdfjsLib.getDocument({ data: ab2, isEvalSupported: false }).promise;
-          for (var i = 1; i <= pdf2.numPages; i++) {
-            showOCRStatus('Parsing PDF page ' + i + '/' + pdf2.numPages + '...', 50 + (i / pdf2.numPages) * 40);
-            var page = await pdf2.getPage(i);
-            var content = await page.getTextContent();
-            text += content.items.map(function (s) { return s.str; }).join(' ') + '\n';
-          }
-        }
-
-        var cleanDigitText = text.replace(/\s+/g, ' ').trim();
-        var hasCoreKeywords = /weight|wt|loss|nll|flux|area|section|grade|kg|kva|watts|density/i.test(cleanDigitText);
-        if (cleanDigitText.length < 250 || !hasCoreKeywords) {
-          showOCRStatus('Scanned PDF drawing detected. Running Tesseract OCR...', 50);
-          waitForTesseract(function () {
-            var targetImg = dataUrl1 || file;
-            Tesseract.recognize(targetImg, 'eng', {
-              logger: function (m) {
-                if (m.status === 'recognizing text') {
-                  showOCRStatus('Reading drawing text... ' + Math.round(m.progress * 100) + '%', 50 + m.progress * 40);
-                }
-              }
-            }).then(function (res) {
-              var ocrText = res.data.text || '';
-              console.log("Scanned PDF Tesseract OCR Text:", ocrText);
-              showExtractedText(ocrText.substring(0, 800));
-              fillFromText(ocrText);
-              showOCRStatus('Done!', 100);
-              setTimeout(hideOCRStatus, 1500);
-            }).catch(function (err) {
-              console.error('Tesseract OCR error:', err);
-              fillFromText(file.name);
-              hideOCRStatus();
-            });
-          });
-          return;
-        }
-
-        showOCRStatus('Extracting values via Regex...', 90);
-        showExtractedText(text.substring(0, 800));
-        fillFromText(text);
-        showOCRStatus('Done!', 100);
-        setTimeout(hideOCRStatus, 1500);
-      } catch (e) {
-        showToast('error', 'PDF parse error: ' + e.message);
-        hideOCRStatus();
+      if (!(await waitForPdfLib(15000))) throw new Error('PDF reader not loaded');
+      pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER_SRC;
+      var pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
+      var n = Math.min(pdf.numPages, IMPORT_MAX_TEXT_PAGES);
+      var pages = [], scanned = [];
+      for (var i = 1; i <= n; i++) {
+        showOCRStatus('Reading PDF page ' + i + ' of ' + n + '...', 5 + 25 * i / n);
+        var page = await pdf.getPage(i);
+        var vp = page.getViewport({ scale: 1 });
+        var tc = await page.getTextContent();
+        var buckets = KryfsExtract.tokensFromPdfItems(tc.items, vp.transform, pdfjsLib.Util);
+        var words = 0;
+        Object.keys(buckets).forEach(function (q) {
+          words += buckets[q].filter(function (t) { return /[a-z]{2}/i.test(t.t); }).length;
+          pages.push({ page: i, source: 'text', tokens: buckets[q] });
+        });
+        if (words < 15) scanned.push(i);
       }
+      var opts = { customers: knownCustomerNames() };
+      var result = KryfsExtract.extract(pages, opts);
+      var ocrPages = 0;
+      // Scanned pages (no text layer) are read by OCR until the three values are found
+      var pool = [];
+      if (scanned.length && result.missing.length) {
+        pool.push(await getOcrWorker());
+        if (scanned.length > 1) { var helper = await getOcrHelper(); if (helper) pool.push(helper); }
+      }
+      async function ocrPdfPage(pageNo, worker, from, to) {
+        var pg = await pdf.getPage(pageNo);
+        var base = pg.getViewport({ scale: 1 });
+        var scale = Math.min(4, 3000 / Math.max(base.width, base.height));
+        var view = pg.getViewport({ scale: scale });
+        var canvas = makeCanvas(view.width, view.height);
+        await pg.render({ canvasContext: canvas.getContext('2d'), viewport: view }).promise;
+        return { page: pageNo, tokens: await ocrCanvas(canvas, 'Scanned page ' + pageNo, from, to, worker) };
+      }
+      for (var k = 0; k < scanned.length && ocrPages < IMPORT_MAX_OCR_PAGES && result.missing.length; ) {
+        var batch = scanned.slice(k, k + Math.min(pool.length, IMPORT_MAX_OCR_PAGES - ocrPages));
+        showOCRStatus('Page ' + batch.join(' + ') + (batch.length > 1 ? ' are scans' : ' is a scan') + ': preparing OCR...', 32);
+        var from = 35 + 60 * ocrPages / IMPORT_MAX_OCR_PAGES;
+        var to = from + 60 * batch.length / IMPORT_MAX_OCR_PAGES;
+        var done = await Promise.all(batch.map(function (pageNo, j) { return ocrPdfPage(pageNo, pool[j], from, to); }));
+        done.forEach(function (d) { pages.push({ page: d.page, source: 'ocr', tokens: d.tokens }); });
+        ocrPages += batch.length;
+        k += batch.length;
+        result = KryfsExtract.extract(pages, opts);
+      }
+      await finishImport(result, { file: file, kind: 'pdf', ocrPages: ocrPages, scannedPages: scanned.length, totalPages: pdf.numPages });
     }
 
-    // Wait for Tesseract to load (it loads asynchronously via dynamic script)
-    function waitForTesseract(callback, attempts) {
-      attempts = attempts || 0;
-      if (typeof Tesseract !== 'undefined') {
-        callback();
-      } else if (attempts < 50) {  // wait up to 10 seconds (50 x 200ms)
-        showOCRStatus('Loading OCR engine... (' + Math.round(attempts * 4) + '%)', Math.round(attempts * 2));
-        setTimeout(function () { waitForTesseract(callback, attempts + 1); }, 200);
-      } else {
-        showToast('error', 'OCR engine failed to load. Check internet connection.');
-        hideOCRStatus();
-      }
-    }
-
-    function preprocessImage(file) {
-      return new Promise(function (resolve) {
-        var reader = new FileReader();
-        reader.onload = function (e) {
-          var img = new Image();
-          img.onload = function () {
-            try {
-              var canvas = document.createElement('canvas');
-              var ctx = canvas.getContext('2d');
-              
-              // Scale up by 2.0x for OCR (max 2400px to avoid memory overflow)
-              var scale = Math.min(2.0, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
-              canvas.width = Math.round(img.naturalWidth * Math.max(1.0, scale));
-              canvas.height = Math.round(img.naturalHeight * Math.max(1.0, scale));
-              
-              // Apply grayscale, moderate contrast to sharpen text without pixelating
-              ctx.filter = 'grayscale(1) contrast(1.4) brightness(1.0)';
-              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-              
-              resolve(canvas);
-            } catch (err) {
-              resolve(file); // Fallback to raw file on canvas error
-            }
-          };
-          img.onerror = function () { resolve(file); };
-          img.src = e.target.result;
-        };
-        reader.onerror = function () { resolve(file); };
-        reader.readAsDataURL(file);
+    function loadImage(file) {
+      return new Promise(function (resolve, reject) {
+        var url = URL.createObjectURL(file);
+        var img = new Image();
+        img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('This image could not be opened')); };
+        img.src = url;
       });
     }
 
     async function readImage(file) {
-      showOCRStatus('Analyzing image with Gemini Vision AI...', 20);
-      try {
-        var dataUrl = await new Promise(function (resolve, reject) {
-          var reader = new FileReader();
-          reader.onload = function (e) { resolve(e.target.result); };
-          reader.onerror = reject;
-          reader.readAsDataURL(file);
-        });
+      showOCRStatus('Opening image...', 8);
+      var img = await loadImage(file);
+      var w = img.naturalWidth, h = img.naturalHeight;
+      if (!w || !h) throw new Error('Empty image');
+      var s = Math.min(1, IMPORT_MAX_IMAGE_SIDE / Math.max(w, h));
+      var canvas = makeCanvas(w * s, h * s);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      showOCRStatus('Loading OCR engine...', 12);
+      var tokens = await ocrCanvas(canvas, 'Image', 15, 95);
+      var result = KryfsExtract.extract([{ page: 1, source: 'ocr', tokens: tokens }], { customers: knownCustomerNames() });
+      await finishImport(result, { file: file, kind: 'image', ocrPages: 1 });
+    }
 
-        if (dataUrl) {
-          var mime = file.type || 'image/jpeg';
-          var geminiData = await extractDiagramWithGemini(dataUrl, mime);
-          if (geminiData && populateFromGeminiJSON(geminiData)) {
-            showOCRStatus('Extracted via Gemini Vision AI!', 100);
-            showToast('success', 'Image diagram extracted using Gemini AI!');
-            setTimeout(hideOCRStatus, 1500);
-            return;
-          }
-        }
-      } catch (errVision) {
-        console.warn("Gemini vision direct attempt failed:", errVision);
-      }
-
-      // Fallback to Tesseract OCR
-      showOCRStatus('Loading Tesseract OCR engine...', 15);
-      waitForTesseract(async function () {
-        try {
-          var processedSource = await preprocessImage(file);
-          showOCRStatus('Starting Tesseract OCR on image...', 20);
-          var result = await Tesseract.recognize(processedSource, 'eng', {
-            logger: function (m) {
-              if (m.status === 'recognizing text') {
-                var pct = 20 + Math.round(m.progress * 70);
-                showOCRStatus('OCR reading: ' + Math.round(m.progress * 100) + '%', pct);
-              }
-            }
-          });
-          var text = result.data.text;
-          showOCRStatus('Extracting field values via Regex...', 95);
-          showExtractedText(text.substring(0, 600));
-          fillFromText(text);
-          showOCRStatus('Done!', 100);
-          setTimeout(hideOCRStatus, 1500);
-        } catch (e) {
-          showToast('error', 'OCR error: ' + e.message);
-          hideOCRStatus();
-        }
+    async function readExcel(file) {
+      if (typeof XLSX === 'undefined') throw new Error('Excel reader not loaded');
+      showOCRStatus('Reading Excel...', 40);
+      var wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+      var pages = [];
+      wb.SheetNames.slice(0, 10).forEach(function (name, i) {
+        var rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, blankrows: true }).slice(0, 2000);
+        pages.push({ page: i + 1, source: 'text', tokens: KryfsExtract.tokensFromSheet(rows) });
       });
+      var result = KryfsExtract.extract(pages, { customers: knownCustomerNames() });
+      await finishImport(result, { file: file, kind: 'excel' });
     }
 
-    function readExcel(file) {
-      if (typeof XLSX === 'undefined') { showToast('error', 'Excel library not loaded.'); hideOCRStatus(); return; }
-      var reader = new FileReader();
-      reader.onload = function (e) {
-        try {
-          showOCRStatus('Parsing Excel...', 50);
-          var wb = XLSX.read(e.target.result, { type: 'array' });
-          var ws = wb.Sheets[wb.SheetNames[0]];
-          var text = XLSX.utils.sheet_to_csv(ws);
-          showOCRStatus('Extracting values...', 85);
-          showExtractedText(text.substring(0, 800));
-          fillFromText(text);
-          showOCRStatus('Done!', 100);
-          setTimeout(hideOCRStatus, 1500);
-        } catch (e2) {
-          showToast('error', 'Excel error: ' + e2.message);
-          hideOCRStatus();
-        }
-      };
-      reader.readAsArrayBuffer(file);
+    // The drawing stays in the browser: values that cannot be read are entered by hand
+    async function finishImport(result, meta) {
+      showOCRStatus('Done', 100);
+      setTimeout(hideOCRStatus, 1200);
+      showImportResult(result, meta);
     }
 
-    // ── SMART FIELD EXTRACTOR ──────────────────────────────────────────
-    // Matches exact label patterns from transformer datasheets
-    function extractField(text, patterns, minVal, maxVal) {
-      for (var i = 0; i < patterns.length; i++) {
-        var m = text.match(patterns[i]);
-        if (m) {
-          var v = parseFloat(m[1].toString().replace(/,/g, ''));
-          if (v >= minVal && v <= maxVal) return v;
-        }
+    // ── IMPORT RESULT → FORM ─────────────────────────────────────────
+    function importNoteFor(input) {
+      var group = input.closest('.form-group');
+      if (!group) return null;
+      var note = group.querySelector('.imp-note');
+      if (!note) {
+        note = document.createElement('span');
+        note.className = 'imp-note';
+        group.appendChild(note);
       }
-      return null;
+      return note;
     }
-    function fillFromText(text) {
-      // Normalize: collapse multiple spaces/newlines for easier matching
-      var t = text.replace(/\r/g, '\n').replace(/[ \t\u00a0\xa0]+/g, ' ');
-      var lines = text.split('\n').map(function(l) { return l.trim(); }).filter(Boolean);
-      
-      var ratingVal = null;
-      var cwtVal = null;
-      var nllVal = null;
-      var fluxVal = null;
-      var rawAreaVal = null;
-      var areaUnitVal = 'cm2';
-      var voltsTurnVal = null;
-      var refVal = '';
-      var custVal = '—';
-      var isRatingEstimated = false;
-      var isAreaCalculated = false;
-      var isAreaEstimated = false;
-      var isVTCalculated = false;
-      var isVTEstimated = false;
-      var isFluxCalculated = false;
 
-      function cleanOCRNumber(str) {
-        if (!str) return '';
-        str = str.trim();
-        // Replace common OCR typos: letter O, o, Q, q with digit 0; l, i, I, | with digit 1
-        str = str.replace(/[OoQq]/g, '0');
-        str = str.replace(/[liI|]/g, '1');
-        // Handle space-separated decimal separator typos from OCR (e.g. "388 20" or "656 088")
-        if (/^[0-9]+\s+[0-9]{1,3}$/.test(str)) {
-          str = str.replace(/\s+/g, '.');
-        } else {
-          str = str.replace(/\s+/g, '');
-        }
-        // Remove trailing dots/commas
-        str = str.replace(/[.,]$/, '');
-        // If there's a comma followed by 1, 2 or 3 digits at the end
-        if (/,([0-9]{1,3})$/.test(str)) {
-          str = str.replace(/,/g, '.');
-        } else {
-          str = str.replace(/,/g, '');
-        }
-        return str;
+    function markImportField(id, state, message) {
+      var input = document.getElementById(id);
+      if (!input) return;
+      input.classList.remove('imp-ok', 'imp-check', 'imp-missing');
+      var note = importNoteFor(input);
+      if (!state) {
+        if (note) { note.textContent = ''; note.className = 'imp-note'; }
+        input.removeAttribute('data-imp-placeholder');
+        return;
       }
+      input.classList.add('imp-' + state);
+      if (note) {
+        note.textContent = message || '';
+        note.className = 'imp-note imp-note-' + state;
+      }
+      if (state === 'missing') {
+        if (!input.hasAttribute('data-imp-placeholder')) input.setAttribute('data-imp-placeholder', input.placeholder || '');
+        input.placeholder = 'Not readable \u2013 enter manually';
+      }
+    }
 
-      function snapToStandardRating(val) {
-        if (!val || isNaN(val)) return val;
-        var standards = [
-          100, 160, 200, 250, 315, 400, 500, 630, 750, 800, 
-          1000, 1250, 1500, 1600, 2000, 2500, 3000, 3150, 3200, 3300, 3500, 4000, 5000, 
-          6000, 6300, 7500, 8000, 10000, 12500, 15000, 16000, 20000, 25000, 30000, 31500, 40000, 50000
-        ];
-        // 1. Check for exact match first
-        if (standards.indexOf(val) >= 0) return val;
+    function clearImportMarks() {
+      Object.keys(IMPORT_FIELDS).forEach(function (k) {
+        var input = document.getElementById(IMPORT_FIELDS[k].id);
+        if (input && input.hasAttribute('data-imp-placeholder')) input.placeholder = input.getAttribute('data-imp-placeholder');
+        markImportField(IMPORT_FIELDS[k].id, null);
+      });
+      markImportField('f-cust', null);
+      REQUIRED_FIELDS.forEach(function (f) { var el = document.getElementById(f[0]); if (el) el.classList.remove('req-missing'); });
+      var box = document.getElementById('import-notice');
+      if (box) { box.style.display = 'none'; box.textContent = ''; }
+    }
 
-        // 2. Otherwise find the closest standard within 12% tolerance
-        var closest = val;
-        var minDiff = Infinity;
-        for (var i = 0; i < standards.length; i++) {
-          var std = standards[i];
-          var diff = Math.abs(val - std) / std;
-          if (diff <= 0.12 && diff < minDiff) {
-            minDiff = diff;
-            closest = std;
-          }
+    // Typing in a marked field means the user has checked or entered it
+    document.addEventListener('input', function (e) {
+      var t = e.target;
+      if (t && t.classList && t.classList.contains('req-missing') && t.value.trim()) {
+        t.classList.remove('req-missing');
+        var box0 = document.getElementById('import-notice');
+        if (box0 && box0.style.display !== 'none' && !document.querySelector('.req-missing')) {
+          box0.className = 'import-notice ready';
+          box0.textContent = 'All required values are entered. Press "Calculate CRGO Grade".';
         }
-        if (closest !== val) {
-          console.log("Snapping rating " + val + " to closest standard " + closest);
-          return closest;
-        }
-        // Fallback: If un-snapped, return nearest standard rating so raw floats (e.g. 3848.678) are never displayed as KVA
-        var nearest = standards[0];
-        var nearestDist = Math.abs(val - standards[0]);
-        for (var i = 1; i < standards.length; i++) {
-          var dist = Math.abs(val - standards[i]);
-          if (dist < nearestDist) {
-            nearestDist = dist;
-            nearest = standards[i];
-          }
-        }
-        return nearest;
       }
+      if (!t || !t.classList || !(t.classList.contains('imp-missing') || t.classList.contains('imp-check'))) return;
+      if (t.hasAttribute('data-imp-placeholder')) t.placeholder = t.getAttribute('data-imp-placeholder');
+      markImportField(t.id, null);
+      var left = ['f-cwt', 'f-nll', 'f-flux'].filter(function (id) { var el = document.getElementById(id); return !el.value.trim() || el.classList.contains('imp-missing'); });
+      var box = document.getElementById('import-notice');
+      if (box && box.style.display !== 'none' && !left.length) {
+        box.className = 'import-notice ready';
+        box.textContent = 'All three grade values are entered. Press "Calculate CRGO Grade".';
+      }
+    });
 
-      // Clean up text for proximity matching:
-      // Strip out the CORE PLATES DIMENSIONS table to avoid matching random row dimensions for Weight / Loss / Rating fallbacks
-      var cleanText = t;
-      var tableStart = t.search(/CORE\s*PLATE[S]?\s*DIMENSIONS/i);
-      var tableEnd = t.search(/(?:TOTAL\s*[:-]|TOTAL\s*WEIGHT|Notes\s*[:-])/i);
-      if (tableStart >= 0 && tableEnd > tableStart) {
-        console.log("Stripping core plates dimensions table from proximity cleanText (start: " + tableStart + ", end: " + tableEnd + ")");
-        cleanText = t.substring(0, tableStart) + " " + t.substring(tableEnd);
-      }
-      cleanText = cleanText.replace(/[\s\r\n]+/g, ' ');
+    function fmtNum(v) {
+      return (Math.round(v * 10000) / 10000).toString();
+    }
 
-      // Find all float/integer matches in the text (using lookbehind/lookahead for layout-joined numbers)
-      var numRegex = /(?<![a-zA-Z0-9.,\-])([0-9OoQqliI|]+(?:\s*[.,]\s*[0-9OoQqliI|]+)+|[0-9OoQqliI|]{3,6})(?![a-zA-Z0-9\-])/g;
-      var matches = [];
-      var m;
-      while ((m = numRegex.exec(cleanText)) !== null) {
-        var raw = m[1];
-        // Ensure the matched string has at least one actual digit or O/o/Q/q to avoid matching words
-        if (!/[0-9OoQq]/.test(raw)) continue;
-        var val = parseFloat(cleanOCRNumber(raw));
-        var pos = m.index;
-        if (!isNaN(val)) {
-          matches.push({ raw: raw, val: val, pos: pos });
-        }
-      }
-
-      // ── DYNAMIC MULTILINE REGEX PATTERNS LAYER ──
-
-      // 0. Reference / Drawing No
-      if (!refVal) {
-        var dwgMatch = t.match(/\b(E4\/[0-9]+\/[A-Z0-9]+)\b/i) ||
-                       t.match(/\b(E4-IT-[0-9]+)\b/i) ||
-                       t.match(/\b(IT-[0-9]+)\b/i) ||
-                       t.match(/(?:Dwg\s*no\.?|Drawing\s*no\.?)\s*[:\-=\s]*([A-Z0-9\/\-_]+)/i) ||
-                       t.match(/ORDER\s*[:\-=\s]*([0-9A-Z\/\-_]+)/i);
-        if (dwgMatch) refVal = dwgMatch[1].toUpperCase().trim();
-      }
-
-      // 1. Rating (KVA)
-      if (!ratingVal) {
-        var multilineRatingMatch = t.match(/(?:Rating\s*(?:In\s*k?va)?|capacity)\s*[\s\S]{0,30}?([0-9.]+)\s*(?:kva|k1a|kv1)?/i);
-        if (multilineRatingMatch) {
-          var rV = parseFloat(cleanOCRNumber(multilineRatingMatch[1]));
-          if (!isNaN(rV) && rV >= 100 && rV <= 100000) ratingVal = rV;
-        }
-      }
-
-      // 2. Core Weight (kg)
-      if (!cwtVal) {
-        var multilineCwtMatch = t.match(/(?:Total\s*core\s*(?:used\s*)?weight|TOTAL\s*CORE\s*WEIGHT|Total\s*built\s*weight|Core\s*Weight\s*(?:in\s*Kgs?)?|Total\s*weight|Total\s*mass)[\s\S]{0,40}?([0-9]{3,6}(?:\.[0-9]+)?)\s*(?:kgs?|kg)?/i);
-        if (multilineCwtMatch) {
-          var cV = parseFloat(cleanOCRNumber(multilineCwtMatch[1]));
-          if (!isNaN(cV) && cV >= 50 && cV <= 100000) cwtVal = cV;
-        }
-      }
-
-      // 3. No Load Loss (Watts) - Explicit Label Matching Only
-      if (!nllVal) {
-        var multilineNllMatch = t.match(/(?:No\s*load\s*losses?|NO\s*LOAD\s*LOSS(?:ES)?|Guar\.?\s*Losses?|Build\s*core\s*losses?|MAXIMUM\s*CORE\s*LOSS(?:ES)?)\s*(?:\(50Hz\))?\s*(?:\(W(?:atts)?\))?[\s\S]{0,40}?([0-9]{3,6}(?:\.[0-9]+)?)\s*(?:watts?|w\b)?/i) ||
-                                t.match(/No\s*load\s*loss\s*(?:shall\s*not\s*exceed)?[\s\S]{0,40}?([0-9]{3,6}(?:\.[0-9]+)?)\s*(?:watts?|w\b)?/i);
-        if (multilineNllMatch) {
-          var nV = parseFloat(cleanOCRNumber(multilineNllMatch[1]));
-          if (!isNaN(nV) && nV >= 50 && nV <= 100000 && (cwtVal === null || Math.abs(nV - cwtVal) >= 5)) {
-            nllVal = nV;
-          }
-        }
-      }
-
-      // 4. Flux Density (Tesla & Gauss conversion)
-      if (!fluxVal) {
-        var gaussMatch = t.match(/([0-9]{4,6})\s*gauss/i);
-        if (gaussMatch) {
-          var gVal = parseFloat(cleanOCRNumber(gaussMatch[1]));
-          if (!isNaN(gVal) && gVal >= 10000 && gVal <= 22000) {
-            fluxVal = parseFloat((gVal / 10000).toFixed(4));
-          }
-        }
-      }
-      if (!fluxVal) {
-        var multilineFluxMatch = t.match(/(?:Flux\s*Density\s*(?:in\s*Tesla)?|Design(?:ed)?\s*Flux\s*density|Flux\s*density)[\s\S]{0,30}?([0-9]\.[0-9]{1,4})/i) ||
-                                 t.match(/@\s*([0-9]\.[0-9]{1,4})\s*T\b/i);
-        if (multilineFluxMatch) {
-          var fV = parseFloat(cleanOCRNumber(multilineFluxMatch[1]));
-          if (!isNaN(fV) && fV >= 1.2 && fV <= 2.0) fluxVal = fV;
-        }
-      }
-
-      // 5. Core Area / Magnetic Area
-      if (!rawAreaVal) {
-        var multilineAreaMatch = t.match(/(?:Magnetic\s*area|Net\s*section|Net\s*area|Core\s*area)[\s\S]{0,30}?([0-9]{3,7}(?:\.[0-9]+)?)\s*(mm\^?2|sq\.?\s*cm|cm2)?/i);
-        if (multilineAreaMatch) {
-          var aV = parseFloat(cleanOCRNumber(multilineAreaMatch[1]));
-          if (!isNaN(aV) && aV > 0) {
-            if (/mm/i.test(multilineAreaMatch[2] || '') || aV > 10000) {
-              rawAreaVal = aV;
-              areaUnitVal = 'mm2';
-            } else {
-              rawAreaVal = aV;
-              areaUnitVal = 'cm2';
-            }
-          }
-        }
-      }
-
-      // ── 0. RATING (KVA) ──
-      if (!ratingVal) {
-        var mvaMatch = t.match(/\b([0-9.]+)\s*MVA\b/i);
-        if (mvaMatch) {
-          var mvaVal = parseFloat(mvaMatch[1]);
-          if (!isNaN(mvaVal) && mvaVal > 0) {
-            ratingVal = mvaVal * 1000;
-          }
-        }
-      }
-      var powerKvaMatch = t.match(/POWER\s*[:\-=\s]*([0-9]{3,5})\s*KVA/i) ||
-                          t.match(/Rating\s*(?:In\s*kVA)?\s*[:\-=\s]*([0-9]+)\s*kVA/i);
-      if (!ratingVal && powerKvaMatch) {
-        var pVal = parseFloat(cleanOCRNumber(powerKvaMatch[1]));
-        if (!isNaN(pVal) && pVal >= 100 && pVal <= 100000) ratingVal = pVal;
-      }
-      var ratingMatch = t.match(/Rating\s*(?:In\s*kVA)?\s*[:\-=\s]*([0-9]+)\s*kVA/i) ||
-                        t.match(/(?:rating\s*(?:in\s*k?va)?|capacity)\s*[:\-=\s]*([0-9]{3,5})\s*(?:kva|k1a|kv1|kua)?/i) || 
-                        t.match(/\b([0-9]{3,5})\s*K[V1lA-Z0-9]{2}\b/i) || 
-                        t.match(/K[V1lA-Z0-9]{2}\s*[:\-=\s]*([0-9]{3,5})/i) || 
-                        t.match(/Rating\s*[:\-=\s]*([0-9]{3,5})/i);
-      if (!ratingVal && ratingMatch && /[0-9]/.test(ratingMatch[1])) {
-        var rCandidate = parseFloat(cleanOCRNumber(ratingMatch[1]));
-        if (rCandidate >= 100 && rCandidate <= 100000) ratingVal = rCandidate;
-      }
-
-      // Check for rating written above Taps (e.g. "2500 Taps + / -" in Esennar)
-      var tapsRatingMatch = t.match(/\b([1-9][0-9]{2,4})\s+Taps/i);
-      if (tapsRatingMatch) {
-        var trVal = parseFloat(cleanOCRNumber(tapsRatingMatch[1]));
-        if (!isNaN(trVal) && trVal >= 100) {
-          ratingVal = trVal;
-        }
-      }
-
-      // Fallback 1: Column-merged Rating label followed by numbers sequence (typo-tolerant)
-      if (!ratingVal) {
-        var ratingSeqMatch = t.match(/\bR[a-z]{3,5}ng\b[a-zA-Z\s.:\-]*([0-9OoQqliI|]{3,5})\b/i);
-        if (ratingSeqMatch && /[0-9]/.test(ratingSeqMatch[1])) {
-          ratingVal = parseFloat(cleanOCRNumber(ratingSeqMatch[1]));
-        }
-      }
-
-      // Fallback 2: Column-merged numbers sequence followed by KVA
-      if (!ratingVal) {
-        var kvaSeqMatch = t.match(/\b([0-9QqOoliI|]{3,5})\s+(?:[0-9OoQqliI|]+\s+)*KVA\b/i);
-        if (kvaSeqMatch && /[0-9]/.test(kvaSeqMatch[1])) {
-          ratingVal = parseFloat(cleanOCRNumber(kvaSeqMatch[1]));
-        }
-      }
-      // Fallback 3: Drawing number pattern like CA-05000-1155 (typo-tolerant)
-      if (!ratingVal) {
-        var drgRatingMatch = t.match(/CA-[0OoQqliI|]*([1-9OoQqliI|][0-9OoQqliI|]{2,4})-[0-9OoQqLlIi1Ss]{3,5}/i);
-        if (drgRatingMatch && /[0-9]/.test(drgRatingMatch[1])) {
-          ratingVal = parseFloat(cleanOCRNumber(drgRatingMatch[1]));
-        }
-      }
-
-      // Fallback 4: Model number like 4800M605
-      if (!ratingVal) {
-        var modelMatch = t.match(/MODEL\s*(?:NO\.)?\s*[:\-\s]+([0-9OoQqliI|]{3,5})M/i);
-        if (modelMatch && /[0-9]/.test(modelMatch[1])) {
-          ratingVal = parseFloat(cleanOCRNumber(modelMatch[1]));
-        }
-      }
-
-      // Fallback 5: Standalone model index number pattern like 4800M605 (e.g. on page 1 revisions)
-      if (!ratingVal) {
-        var patternMatch = t.match(/\b([1-9][0-9OoQqliI|]{2,4})M[0-9OoQqliI|]{2,4}\b/);
-        if (patternMatch && /[0-9]/.test(patternMatch[1])) {
-          ratingVal = parseFloat(cleanOCRNumber(patternMatch[1]));
-        }
-      }
-
-      // Apply Snap to Standard Rating!
-      if (ratingVal !== null) {
-        ratingVal = snapToStandardRating(ratingVal);
-      }
-
-      // Define bounds based on rating
-      var minCwt = 50;
-      var maxCwt = 100000;
-      var minNll = 50;
-      var maxNll = 100000;
-      if (ratingVal && ratingVal > 0) {
-        minCwt = ratingVal * 0.35;
-        maxCwt = ratingVal * 2.5;
-        minNll = ratingVal * 0.35;
-        maxNll = ratingVal * 2.5;
-      }
-
-      // ── 1. CUSTOMER NAME ──
-      var custVal = '—';
-      var knownCust = null;
-      for (var i = 0; i < lines.length; i++) {
-        var l = lines[i];
-        if (/GeniusBOS/i.test(l)) { knownCust = 'GeniusBOS'; break; }
-        if (/Shilchar/i.test(l)) { knownCust = 'Shilchar'; break; }
-        if (/SGB/i.test(l)) { knownCust = 'SGB India Transformers'; break; }
-        if (/ESENNAR/i.test(l)) { knownCust = 'ESENNAR'; break; }
-        if (/MAHATI/i.test(l)) { knownCust = 'MAHATI'; break; }
-        if (/TYREE/i.test(l)) { knownCust = 'TYREE'; break; }
-        if (/Hitachi/i.test(l)) { knownCust = 'Hitachi'; break; }
-        if (/Kamath/i.test(l)) { knownCust = 'Kamath'; break; }
-        if (/Wilson/i.test(l)) { knownCust = 'Wilson'; break; }
-        if (/Ornet/i.test(l)) { knownCust = 'Ornet'; break; }
-        if (/Indo\s*Tech/i.test(l)) { knownCust = 'INDO TECH'; break; }
-        if (/Trafo/i.test(l)) { knownCust = 'Trafo power electrical'; break; }
-        if (/KRYFS/i.test(l)) { knownCust = 'KRYFS'; break; }
-        if (/Unipower/i.test(l)) { knownCust = 'Unipower'; break; }
-        if (/T&R/i.test(l)) { knownCust = 'T&R'; break; }
-      }
-      
-      if (knownCust) {
-        var fullCustomerMap = {
-          'Shilchar': 'SHILCHAR TECHNOLOGIES LIMITED',
-          'INDO TECH': 'INDO TECH TRANSFORMERS LIMITED',
-          'Ornet': 'ORNET TRANSFORMERS',
-          'SGB India Transformers': 'SGB INDIA TRANSFORMERS',
-          'ESENNAR': 'ESENNAR TRANSFORMERS',
-          'MAHATI': 'MAHATI INDUSTRIES',
-          'TYREE': 'TYREE TRANSFORMERS',
-          'Hitachi': 'HITACHI ENERGY TRANSFORMERS',
-          'Kamath': 'KAMATH TRANSFORMERS',
-          'Wilson': 'WILSON TRANSFORMERS',
-          'Trafo power electrical': 'TRAFO POWER ELECTRICALS',
-          'GeniusBOS': 'GENIUSBOS'
-        };
-        custVal = fullCustomerMap[knownCust] || knownCust;
-        // Try to find the full line containing the known customer and company suffix
-        for (var i = 0; i < lines.length; i++) {
-          var l = lines[i];
-          if (new RegExp(knownCust, 'i').test(l) && /\b(?:Technologies|Technology|Pvt|Ltd|Limited|Corp|Co)\b/i.test(l)) {
-            var cleaned = l.replace(/(?:Doc\s*No|Issue\s*No|Page|Date|Rev|S\.?O\.?\s*No).*$/i, '').trim();
-            cleaned = cleaned.replace(/^[^a-zA-Z0-9\s]+|[^a-zA-Z0-9\s]+$/g, '').trim();
-            if (cleaned.length > 3 && cleaned.length < 100) {
-              custVal = cleaned;
-              break;
-            }
-          }
-        }
-      } else {
-        // Look in top 12 lines and bottom 12 lines for company names
-        var candidates = [];
-        var checkIndices = [];
-        for (var i = 0; i < Math.min(12, lines.length); i++) checkIndices.push(i);
-        for (var i = Math.max(0, lines.length - 12); i < lines.length; i++) {
-          if (checkIndices.indexOf(i) === -1) checkIndices.push(i);
-        }
-        
-        for (var idx = 0; idx < checkIndices.length; idx++) {
-          var l = lines[checkIndices[idx]];
-          if (/\b(?:Technologies|Technology|Pvt|Ltd|Limited|Corp|Co)\b/i.test(l)) {
-            var cleaned = l.replace(/(?:Doc\s*No|Issue\s*No|Page|Date|Rev|S\.?O\.?\s*No).*$/i, '').trim();
-            cleaned = cleaned.replace(/^[^a-zA-Z0-9\s]+|[^a-zA-Z0-9\s]+$/g, '').trim();
-            if (cleaned.length > 3 && cleaned.length < 50) {
-              candidates.push(cleaned);
-            }
-          }
-        }
-        var filteredCandidates = candidates.filter(function(name) {
-          if (/[%|\\\/_\[\]]/.test(name)) return false;
-          if (!/[a-zA-Z]/.test(name)) return false;
-          return true;
+    function showImportResult(result, meta) {
+      clearForm(true);
+      var notice = document.getElementById('import-notice');
+      if (!result) {
+        Object.keys(IMPORT_FIELDS).forEach(function (k) {
+          if (IMPORT_FIELDS[k].essential) markImportField(IMPORT_FIELDS[k].id, 'missing', 'File could not be read \u2013 enter manually');
         });
-        if (filteredCandidates.length > 0) {
-          custVal = filteredCandidates[0];
+        renderImportSummary(null, meta);
+        if (notice) {
+          notice.className = 'import-notice missing';
+          notice.textContent = 'The file could not be read. Enter Core Weight, No-Load Loss and Flux Density by hand, then press Calculate.';
+          notice.style.display = 'block';
         }
-      }
-
-      // Domain fallback for Tyree drawings based on drawing specifications or volts/turn
-      if (custVal === '—' && (t.indexOf('0915-') >= 0 || /volts?\/turn/i.test(t))) {
-        custVal = 'TYREE';
-      }
-
-      // ── STRUCTURED JSON KEY-VALUE PARSER LAYER ──
-      var jsonDrawingData = {
-        rating: ratingVal,
-        cwt: cwtVal,
-        nll: nllVal,
-        flux: fluxVal,
-        area: rawAreaVal,
-        vturn: voltsTurnVal,
-        ref: refVal,
-        cust: custVal
-      };
-
-      // Match label-to-value pairs with strict unit proximity validation
-      if (!jsonDrawingData.area) {
-        var jsonAreaMatch = t.match(/Net\s*area\s*[:\-=\s]*([0-9.]+)/i) ||
-                            t.match(/(?:net\s*area|core\s*area|total\s*area|net\s*section)\s*[:\-=\s]*([0-9.]{3,})\s*(?:sq\.?\s*cm|sqcm|cm2|cm\^2|sq\.?\s*mm|mm2)?\b/i);
-        if (jsonAreaMatch) {
-          rawAreaVal = parseFloat(cleanOCRNumber(jsonAreaMatch[1]));
-          areaUnitVal = /mm/i.test(jsonAreaMatch[0]) ? 'mm2' : 'cm2';
-          jsonDrawingData.area = rawAreaVal;
-        }
-      }
-
-      if (!jsonDrawingData.cwt) {
-        var jsonCwtMatch = t.match(/(?:total\s*weight|core\s*weight|net\s*weight|total\s*mass|wt\/set|kgs?)\s*[:\-=\s]*([0-9.,]{3,})\s*(?:kg|kgs)\b/i);
-        if (jsonCwtMatch) {
-          cwtVal = parseFloat(cleanOCRNumber(jsonCwtMatch[1]));
-          jsonDrawingData.cwt = cwtVal;
-        }
-      }
-
-      if (!jsonDrawingData.nll) {
-        var jsonNllMatch = t.match(/(?:no\s*load\s*loss|core\s*loss|nll|maximum\s*core\s*loss)\s*(?:shall\s*)?(?:not\s*)?(?:exceed)?\s*[:\-=\s]*([0-9.,]{2,})\s*(?:watts?|w\b)/i);
-        if (jsonNllMatch) {
-          nllVal = parseFloat(cleanOCRNumber(jsonNllMatch[1]));
-          jsonDrawingData.nll = nllVal;
-        }
-      }
-
-      if (!jsonDrawingData.flux) {
-        var jsonFluxMatch = t.match(/(?:design\s*flux\s*density|flux\s*density|design\s*flux|flux)\s*[:\-=\s]*([0-9.]+)\s*(?:t|tesla)?\b/i);
-        if (jsonFluxMatch) {
-          fluxVal = parseFloat(cleanOCRNumber(jsonFluxMatch[1]));
-          jsonDrawingData.flux = fluxVal;
-        }
-      }
-
-      // Helper to clean flux values
-      function cleanFluxValue(val) {
-        if (val >= 1.2 && val <= 2.0) return val;
-        if (val >= 12 && val <= 20) return val / 10;
-        if (val >= 120 && val <= 200) return val / 100;
-        return null;
-      }
-
-      // ── 2. FLUX DENSITY (Tesla) ──
-      fluxVal = fluxVal || null;
-      
-      // Priority 0: Build flux density directly attached to core losses (e.g. "maximum@1.604T")
-      var buildFluxMatch = t.match(/build\s*core\s*loss(?:es)?[^@\n]*@\s*([\d.,liI|]+)\s*[TТ\u0422\u0442]/i) ||
-                           t.match(/maximum@\s*([\d.,liI|]+)\s*[TТ\u0422\u0442]/i);
-      if (buildFluxMatch) {
-        var rawFlux = parseFloat(cleanOCRNumber(buildFluxMatch[1]));
-        if (!isNaN(rawFlux)) {
-          var cleanedFlux = cleanFluxValue(rawFlux);
-          if (cleanedFlux !== null) fluxVal = cleanedFlux;
-        }
-      }
-
-      // Try direct regex matches if build flux not found
-      if (fluxVal === null) {
-        var fluxMatch = t.match(/Flux\s*Density\s*in\s*Tesla\s*[:\-=\s]*([0-9.]+)/i) ||
-                        t.match(/(?:flux\s*density|design\s*flux\s*density|maximum\s*flux\s*density)\s*[:\-]?\s*([\d.,liI|]+)/i) ||
-                        t.match(/\bBm\s*[:\-=\s]*([0-9.]+)\s*(?:tesla|t)?/i) ||
-                        t.match(/\b([\d.,liI|]+)\s*(?:tesla|tesla\s*basis)\b/i) ||
-                        t.match(/(?:@|maximum@)\s*([\d.,liI|]+)\s*[TТ\u0422\u0442\b]/i);
-        if (fluxMatch) {
-          var rawFlux = parseFloat(cleanOCRNumber(fluxMatch[1]));
-          if (!isNaN(rawFlux)) {
-            var cleanedFlux = cleanFluxValue(rawFlux);
-            if (cleanedFlux !== null) fluxVal = cleanedFlux;
-          }
-        }
-      }
-
-      voltsTurnVal = voltsTurnVal || null;
-      rawAreaVal = rawAreaVal || null;
-      var areaUnitVal = 'cm2';
-
-      var voltsIdx = -1;
-      var voltsMatch = t.match(/\bvolts?\s*[\/\\|1l\s]\s*turn[s]?\b/i) || 
-                       t.match(/\bv\s*[\/\\|1l\s]\s*turn[s]?\b/i) || 
-                       t.match(/\bvpt\b/i);
-      if (voltsMatch) {
-        voltsIdx = t.lastIndexOf(voltsMatch[0]);
-      }
-      if (voltsIdx >= 0) {
-        var sub = t.substring(voltsIdx, voltsIdx + 35);
-        var cleanSub = sub.replace(/\(?\d+\s*hz\)?/gi, '')
-                          .replace(/[:\-]/g, ' ');
-        var rawNumbers = cleanSub.match(/[0-9liI|OoQq]+(?:\.[0-9liI|OoQq]+)?/g) || [];
-        var numbers = rawNumbers.filter(function(num) { return /[0-9]/.test(num); });
-        if (numbers && numbers.length > 0) {
-          voltsTurnVal = parseFloat(cleanOCRNumber(numbers[numbers.length - 1]));
-        }
-      }
-
-      // Priority 1: Unit-based direct matching (e.g. 666.15 sq. cm., 1310.91 sq cm, 825.64 Sq cm or 101303 mm2)
-      var aglAreaMatch = t.match(/(?:AgL|AgYB|Ag)\s*[:\-=\s]*([0-9.]+)\s*(?:sq\s*cm|sq\.?\s*cm|cm2)?/i);
-      var areaUnitMatch = t.match(/\b([0-9.]{3,})\s*(?:sq\.?\s*cm|sqcm|cm2|cm\^2)\b/i);
-      var areaUnitMmMatch = t.match(/\b([0-9.]{4,})\s*(?:sq\.?\s*mm|sqmm|mm2|mm\^2)\b/i);
-      if (aglAreaMatch && parseFloat(cleanOCRNumber(aglAreaMatch[1])) > 50) {
-        rawAreaVal = parseFloat(cleanOCRNumber(aglAreaMatch[1]));
-        areaUnitVal = 'cm2';
-      } else if (areaUnitMatch) {
-        rawAreaVal = parseFloat(cleanOCRNumber(areaUnitMatch[1]));
-        areaUnitVal = 'cm2';
-      } else if (areaUnitMmMatch) {
-        rawAreaVal = parseFloat(cleanOCRNumber(areaUnitMmMatch[1]));
-        areaUnitVal = 'mm2';
-      }
-
-      // Priority 2: Label-based matching (if unit-based fails)
-      if (rawAreaVal === null) {
-        var areaIdx = -1;
-        var areaMatch = t.match(/\bn[ea]t\s*(?:core\s*)?a?r[eaf]a\b/i) || 
-                        t.match(/\btotal\s*a?r[eaf]a\b/i) ||
-                        t.match(/\bcore\s*a?r[eaf]a\b/i) ||
-                        t.match(/\bnet\s*section\b/i);
-        if (areaMatch) {
-          areaIdx = t.lastIndexOf(areaMatch[0]);
-        }
-        if (areaIdx >= 0) {
-          var sub = t.substring(areaIdx, areaIdx + 45);
-          // Remove unit tags (cm2, mm2, m2, etc) to avoid matching the '2'
-          var cleanSub = sub.replace(/[cm]?m\s*\^?\s*2/gi, '').replace(/[:\-]/g, ' ');
-          var rawNumbers = cleanSub.match(/[0-9liI|OoQq]+(?:\.[0-9liI|OoQq]+)?/g) || [];
-          var numbers = rawNumbers.filter(function(num) { return /[0-9]/.test(num); });
-          if (numbers && numbers.length > 0) {
-            var rawArea = parseFloat(cleanOCRNumber(numbers[0]));
-            if (!isNaN(rawArea) && rawArea > 0) {
-              rawAreaVal = rawArea;
-              var isMm = /mm/i.test(sub) || rawArea > 5000;
-              areaUnitVal = isMm ? 'mm2' : 'cm2';
-            }
-          }
-        }
-      }
-
-      // Ensure any area > 5000 is recognized as mm2 before calculations
-      if (rawAreaVal && rawAreaVal > 5000) {
-        areaUnitVal = 'mm2';
-      }
-
-      // Bidirectional calculation of Flux, V/T, or Area inside parser
-      var isVturnCalculated = false;
-      var isAreaCalculated = false;
-      var activeFreq = freq || 50;
-
-      // Case 1: Volts/Turn & Area present, Flux missing -> Calculate Flux
-      if (!fluxVal && voltsTurnVal && rawAreaVal) {
-        var areaCm2 = (areaUnitVal === 'mm2') ? rawAreaVal / 100 : rawAreaVal;
-        var calcB = (voltsTurnVal * 10000) / (4.44 * activeFreq * areaCm2);
-        if (!isNaN(calcB) && calcB >= 1.0 && calcB <= 2.2) {
-          fluxVal = Math.round(calcB * 100) / 100;
-          isFluxCalculated = true;
-          console.log("Calculated Flux Density from Volts/Turn: " + fluxVal + " (Vpt: " + voltsTurnVal + ", Area: " + areaCm2 + ")");
-        }
-      }
-      // Case 2: Flux & Area present, Volts/Turn missing -> Calculate Volts/Turn
-      else if (fluxVal && !voltsTurnVal && rawAreaVal) {
-        var areaCm2 = (areaUnitVal === 'mm2') ? rawAreaVal / 100 : rawAreaVal;
-        var calcVT = (4.44 * activeFreq * fluxVal * areaCm2) / 10000;
-        if (!isNaN(calcVT) && calcVT > 0) {
-          voltsTurnVal = parseFloat(calcVT.toFixed(4));
-          isVturnCalculated = true;
-          console.log("Calculated Volts/Turn: " + voltsTurnVal + " (Flux: " + fluxVal + ", Area: " + areaCm2 + ")");
-        }
-      }
-      // Case 3: Flux & Volts/Turn present, Area missing -> Calculate Area
-      else if (fluxVal && voltsTurnVal && !rawAreaVal) {
-        var calcAreaCm2 = (voltsTurnVal * 10000) / (4.44 * activeFreq * fluxVal);
-        if (!isNaN(calcAreaCm2) && calcAreaCm2 > 0) {
-          rawAreaVal = parseFloat(calcAreaCm2.toFixed(2));
-          areaUnitVal = 'cm2';
-          isAreaCalculated = true;
-          console.log("Calculated Core Area: " + rawAreaVal + " cm2 (Flux: " + fluxVal + ", Vpt: " + voltsTurnVal + ")");
-        }
-      }
-
-      // Fallback: proximity score matching (runs ONLY if direct match and volts/turn both fail)
-      if (fluxVal === null) {
-        var bestFlux = null;
-        var maxFluxScore = -1;
-        
-        matches.forEach(function(item) {
-          var score = 0;
-          var start = Math.max(0, item.pos - 50);
-          var end = Math.min(cleanText.length, item.pos + 50);
-          var context = cleanText.substring(start, end).toLowerCase();
-          
-          if (/flux|density|fd/i.test(context)) score += 10;
-          if (/tesla|tes|t\b/i.test(context)) score += 15;
-          
-          var val = item.val;
-          var finalVal = cleanFluxValue(val);
-          if (finalVal !== null) {
-            score += 10;
-            if (score > maxFluxScore) {
-              maxFluxScore = score;
-              bestFlux = finalVal;
-            }
-          }
-        });
-        if (bestFlux !== null) {
-          fluxVal = bestFlux;
-        }
-      }
-
-      // Cross-reference fluxVal with proximity candidates to find higher precision (e.g., 1.54 over 1.5)
-      // Only do this if the current fluxVal has less than 2 decimal places and was NOT calculated.
-      if (fluxVal !== null && !isFluxCalculated) {
-        var decimalParts = fluxVal.toString().split('.');
-        var decimalPlaces = decimalParts.length > 1 ? decimalParts[1].length : 0;
-        if (decimalPlaces < 2) {
-          var betterFlux = null;
-          var fluxTargetGroup = Math.floor(fluxVal * 10 + 0.0001);
-          matches.forEach(function(item) {
-            var val = cleanFluxValue(item.val);
-            if (val !== null && Math.floor(val * 10 + 0.0001) === fluxTargetGroup) {
-              if (betterFlux === null || (val.toString().length > betterFlux.toString().length)) {
-                betterFlux = val;
-              }
-            }
-          });
-          if (betterFlux !== null) {
-            fluxVal = betterFlux;
-          }
-        }
-      }
-
-      // ── 3. CORE WEIGHT (kg) ──
-      cwtVal = cwtVal || null;
-
-      // Priority 1: Exact TOTAL WEIGHT / TOTAL MASS direct match (ORNET format e.g. TOTAL WEIGHT 4926.7 Kg, avoiding TOTAL WEIGHT OF LIMB)
-      var exactTotalWtMatch = t.match(/(?:TOTAL|LOTAL)\s*(?:WEIGHT|MASS)(?!\s*OF\s*(?:LIMB|YOKE|STEP|FLITCH))\s*[:\-=\s]*([0-9.,]+)\s*(?:kg|kgs)?/i);
-      if (exactTotalWtMatch) {
-        var v = parseFloat(cleanOCRNumber(exactTotalWtMatch[1]));
-        if (!isNaN(v) && v >= 50 && v <= 100000) cwtVal = v;
-      }
-
-      // Priority 1b: Wt/Set in Kg direct match
-      if (!cwtVal) {
-        var wtSetMatch = t.match(/(?:w[v]?[tf]\s*[/\s|1l]+\s*set|w[v]?[tf]\s+set)\s*(?:in\s*kgs?)?\s*[:\-]?\s*([0-9.,\s]+)/i);
-        if (wtSetMatch) {
-          var v = parseFloat(cleanOCRNumber(wtSetMatch[1]));
-          if (!isNaN(v) && v >= 50 && v <= 100000) cwtVal = v;
-        }
-      }
-
-      // Priority 2: Net weight direct match (avoiding general component weight summaries like 'Total Net Weight' on secondary pages if present)
-      if (!cwtVal) {
-        var netWtMatch = t.match(/(?<!total\s+)(?:net|het)\s*we?[a-z]{2,5}\s*[:\-]?\s*([0-9.,\s]+)\s*(?:kg|ke|k|g)?/i) ||
-                         t.match(/net\s*e[to]\s*[om]\s*[:\-]?\s*([0-9.,\s]+)/i); // Handles 'Net et om' typo!
-        if (netWtMatch) {
-          var v = parseFloat(cleanOCRNumber(netWtMatch[1]));
-          if (!isNaN(v) && v >= 50 && v <= 100000) cwtVal = v;
-        }
-      }
-
-      // Priority 3: Total Net Weight direct match
-      if (!cwtVal) {
-        var totalNetWtMatch = t.match(/(?:total|lotal)\s*(?:net|het|gross)?\s*we?[a-z]{2,5}\s*[:\-=\s]*([0-9.,\s]+)\s*(?:kg|ke|k|g|kgs)?/i);
-        if (totalNetWtMatch) {
-          var v = parseFloat(cleanOCRNumber(totalNetWtMatch[1]));
-          if (!isNaN(v) && v >= 50 && v <= 100000) cwtVal = v;
-        }
-      }
-
-      // Priority 3b: Core Weight direct match (e.g. Core Weight in Kgs 2256.38)
-      if (!cwtVal) {
-        var coreWtMatch = t.match(/Core\s*Weight\s*in\s*Kgs\s*[:\-=\s]*([0-9.,]+)/i) ||
-                          t.match(/core\s*we?[a-z]{2,5}\s*(?:in\s*kgs?)?\s*(?:\(kg\))?\s*[:\-=\s]*([0-9.,]{3,})/i);
-        if (coreWtMatch) {
-          var v = parseFloat(cleanOCRNumber(coreWtMatch[1]));
-          if (!isNaN(v) && v >= 50 && v <= 100000) cwtVal = v;
-        }
-      }
-
-      // Priority 3c: Total Mass / Mass direct match (Hitachi format e.g. Mass 1831.3 kg, TOTAL 1809 / 1812)
-      if (!cwtVal) {
-        var totalMassMatch = t.match(/(?<!gross\s*)(?:total\s*)?mass\s*[:\-=\s]*([0-9.,\s]+)\s*(?:kg|kgs)?/i);
-        if (totalMassMatch) {
-          var v = parseFloat(cleanOCRNumber(totalMassMatch[1]));
-          if (!isNaN(v) && v >= 50 && v <= 100000) cwtVal = v;
-        }
-      }
-
-      if (!cwtVal) {
-        var totalSlashMatch = t.match(/\bTOTAL\s*[:\-=\s]*([0-9.,]+)\s*\/\s*([0-9.,]+)/i);
-        if (totalSlashMatch) {
-          var v1 = parseFloat(cleanOCRNumber(totalSlashMatch[1]));
-          var v2 = parseFloat(cleanOCRNumber(totalSlashMatch[2]));
-          var v = Math.max(v1 || 0, v2 || 0);
-          if (!isNaN(v) && v >= 50 && v <= 100000) cwtVal = v;
-        }
-      }
-
-      // Priority 4: Wt/Set colon match (legacy)
-      if (!cwtVal) {
-        var wtColonMatch = t.match(/(?:w[v]?[tf][/\s|1l]+set[^:]*kgs?|kgs?)\s*[:\-]?\s*([0-9.,\s]{4,})(?![0-9])/i);
-        if (wtColonMatch) {
-          var v = parseFloat(cleanOCRNumber(wtColonMatch[1]));
-          if (!isNaN(v) && v >= 50 && v <= 100000) cwtVal = v;
-        }
-      }
-
-      // Fallback: proximity-based score matching
-      if (!cwtVal) {
-        var bestCwt = null;
-        var cwtCandidates = matches.filter(function(item) {
-          if (ratingVal !== null && Math.abs(item.val - ratingVal) < 0.01) return false;
-          return item.val >= minCwt && item.val <= maxCwt;
-        });
-        var maxCwtScore = -1;
-        cwtCandidates.forEach(function(item) {
-          var score = 1;
-          var start = Math.max(0, item.pos - 60);
-          var end = Math.min(cleanText.length, item.pos + 60);
-          var context = cleanText.substring(start, end).toLowerCase();
-          
-          if (/wt|weight/i.test(context)) score += 12;
-          if (/set|net|total/i.test(context)) score += 15;
-          if (/kg|kgs/i.test(context)) score += 12;
-          if (/n[nl]l|loss|losses|watt|w\b/i.test(context)) score -= 8;
-          
-          // Precise tolerance/dimension penalty (avoiding general hyphen penalty)
-          if (/mm|tolerance|up to/i.test(context) || /\+\s*\d/.test(context) || /-\s*0\./.test(context) || /-\s*1\./.test(context)) {
-            score -= 20;
-          }
-          
-          // Rating/KVA penalty
-          if (ratingVal !== null && Math.abs(item.val - ratingVal) < 0.01) {
-            score -= 30;
-          } else if (/\b(?:rating|kva)\b/i.test(context)) {
-            score -= 5;
-          }
-          
-          if (score >= 5 && score > maxCwtScore) {
-            maxCwtScore = score;
-            bestCwt = item.val;
-          }
-        });
-
-        // Cross-reference with sum of three plates
-        var plateSum = null;
-        var plateMatch = t.match(/\b([0-9OoQq]{3,5}[.,]\s*[0-9OoQq]+)\s*[^0-9\n]{1,10}\s*([0-9OoQq]{3,5}[.,)\s]*[0-9OoQq]+)\s*[^0-9\n]{1,10}\s*([0-9OoQq]{3,5}[.,)\s]*[0-9OoQq]+)\b/);
-        if (plateMatch) {
-          var p1 = parseFloat(cleanOCRNumber(plateMatch[1]));
-          var p2 = parseFloat(cleanOCRNumber(plateMatch[2]));
-          var p3 = parseFloat(cleanOCRNumber(plateMatch[3]));
-          plateSum = p1 + p2 + p3;
-        }
-
-        if (plateSum !== null) {
-          var closeCwt = null;
-          var cwtCandidatesRef = matches.filter(function(item) {
-            if (ratingVal !== null && Math.abs(item.val - ratingVal) < 0.01) return false;
-            return item.val >= minCwt && item.val <= maxCwt;
-          });
-          cwtCandidatesRef.forEach(function(item) {
-            if (Math.abs(item.val - plateSum) < 5.0) {
-              closeCwt = item.val;
-            }
-          });
-          if (closeCwt !== null) {
-            bestCwt = closeCwt;
-          } else if (plateSum >= minCwt && plateSum <= maxCwt) {
-            bestCwt = parseFloat(plateSum.toFixed(2));
-          }
-        }
-
-        if (bestCwt !== null) {
-          cwtVal = bestCwt;
-        }
-      }
-
-      // Fallback: build from individual limbs weights
-      if (!cwtVal) {
-        var sideLimb = t.match(/(?:Side\s*limb\s*w(?:eigh)?t|Side\s*limb)[^0-9]{0,40}([0-9OoQq,]+(?:[.,]\s*[0-9OoQq]+)?)/i);
-        var centreLimb = t.match(/(?:Centre\s*limb\s*w(?:eigh)?t|Centre\s*limb)[^0-9]{0,40}([0-9OoQq,]+(?:[.,]\s*[0-9OoQq]+)?)/i);
-        var yokeWt = t.match(/(?:Yoke\s*w(?:eigh)?t|Yoke)[^0-9]{0,40}([0-9OoQq,]+(?:[.,]\s*[0-9OoQq]+)?)/i);
-        if (sideLimb && centreLimb && yokeWt) {
-          var sW = parseFloat(cleanOCRNumber(sideLimb[1]));
-          var cW = parseFloat(cleanOCRNumber(centreLimb[1]));
-          var yW = parseFloat(cleanOCRNumber(yokeWt[1]));
-          if (sW > 0 && cW > 0 && yW > 0) {
-            var sumVal = sW + cW + yW;
-            if (sumVal >= minCwt && sumVal <= maxCwt) {
-              cwtVal = sumVal;
-            }
-          }
-        }
-      }
-
-      // ── 4. NLL / NLLOSS (Watts) ──
-      nllVal = nllVal || null;
-
-      // Priority 1a: Hitachi format - Guar. Losses (W) 2200 (2494) -> extract 2200
-      if (!nllVal) {
-        var guarLossMatch = t.match(/Guar\.?\s*Losses\s*(?:\(W\))?\s*[:\-=\s]*([0-9.,]+)/i);
-        if (guarLossMatch) {
-          var v = parseFloat(cleanOCRNumber(guarLossMatch[1]));
-          if (!isNaN(v) && v >= 50 && v <= 100000 && (cwtVal === null || Math.abs(v - cwtVal) >= 5)) {
-            nllVal = v;
-          }
-        }
-      }
-
-      // Priority 1b: ORNET format - No load loss shall not exceed 5800 Watts -> extract 5800
-      if (!nllVal) {
-        var ornetLossMatch = t.match(/No\s*load\s*loss\s*(?:shall\s*not\s*exceed)?\s*[:\-=\s]*([0-9.,]+)\s*(?:watts?|w\b)/i);
-        if (ornetLossMatch) {
-          var v = parseFloat(cleanOCRNumber(ornetLossMatch[1]));
-          if (!isNaN(v) && v >= 50 && v <= 100000 && (cwtVal === null || Math.abs(v - cwtVal) >= 5)) {
-            nllVal = v;
-          }
-        }
-      }
-
-      // Priority 1c: INDO TECH format - NO LOAD LOSS 2786 WATTS -> extract 2786
-      if (!nllVal) {
-        var indoLossMatch = t.match(/NO\s*LOAD\s*LOSS\s*[:\-=\s]*([0-9.,]+)\s*(?:WATTS|watts?|w\b)/i);
-        if (indoLossMatch) {
-          var v = parseFloat(cleanOCRNumber(indoLossMatch[1]));
-          if (!isNaN(v) && v >= 50 && v <= 100000 && (cwtVal === null || Math.abs(v - cwtVal) >= 5)) {
-            nllVal = v;
-          }
-        }
-      }
-
-      // Priority 1d: Maximum core loss(es)
-      if (!nllVal) {
-        var maxCoreLossMatch = t.match(/Maximum\s*core\s*loss(?:es)?\s*[:\-=\s]*([0-9.,]+)/i);
-        if (maxCoreLossMatch) {
-          var v = parseFloat(cleanOCRNumber(maxCoreLossMatch[1]));
-          if (!isNaN(v) && v >= 50 && v <= 100000 && (cwtVal === null || Math.abs(v - cwtVal) >= 5)) {
-            nllVal = v;
-          }
-        }
-      }
-
-      // Priority 1e: Core Loss (50Hz) (W)
-      if (!nllVal) {
-        var coreLossMatch = t.match(/Core\s*Loss\s*(?:\(50Hz\))?\s*(?:\(W\))?\s*[:\-=\s]*([0-9.,]+)/i);
-        if (coreLossMatch) {
-          var v = parseFloat(cleanOCRNumber(coreLossMatch[1]));
-          if (!isNaN(v) && v >= 50 && v <= 100000 && (cwtVal === null || Math.abs(v - cwtVal) >= 5)) {
-            nllVal = v;
-          }
-        }
-      }
-
-      // Priority 1f: Calculated NLL/NLLoss direct match
-      if (!nllVal) {
-        var nllCalcMatch = t.match(/n[nl]l(?:oss)?\s*(?:\(\s*calculated\s*\)|\bcalculated\b)\s*[:\-]?\s*([\d.,]+)/i);
-        if (nllCalcMatch) {
-          var v = parseFloat(cleanOCRNumber(nllCalcMatch[1]));
-          if (!isNaN(v) && v >= 50 && v <= 100000 && (cwtVal === null || Math.abs(v - cwtVal) >= 5)) {
-            nllVal = v;
-          }
-        }
-      }
-
-      // Priority 3: General NLL/NLLoss colon match
-      if (!nllVal) {
-        var nllColonMatch = t.match(/n[nl]l[^:]*:\s*([\d.,]{4,})(?![0-9])/i);
-        if (nllColonMatch) {
-          var v = parseFloat(cleanOCRNumber(nllColonMatch[1]));
-          if (cwtVal === null || Math.abs(v - cwtVal) > 0.01) {
-            if (!isNaN(v) && v >= 50 && v <= 100000) nllVal = v;
-          }
-        }
-      }
-
-      // Priority 4: Proximity score fallback
-      if (!nllVal) {
-        var nllCandidates = matches.filter(function(item) {
-          if (cwtVal !== null && Math.abs(item.val - cwtVal) < 0.01) return false;
-          if (ratingVal !== null && Math.abs(item.val - ratingVal) < 0.01) return false;
-          return item.val >= minNll && item.val <= maxNll;
-        });
-        var bestNLL = null;
-        var maxNLLScore = -1;
-        nllCandidates.forEach(function(item) {
-          var score = 1;
-          var start = Math.max(0, item.pos - 60);
-          var end = Math.min(cleanText.length, item.pos + 60);
-          var context = cleanText.substring(start, end).toLowerCase();
-          
-          if (/n[nl]l|loss|losses/i.test(context)) score += 12;
-          if (/watt|w\b/i.test(context)) score += 12;
-          if (/wt|set|weight|net/i.test(context)) score -= 8;
-
-          // Proximity indicators for calculated vs guaranteed NLLoss
-          if (/calculated|calc|measured/i.test(context)) score += 15;
-          if (/guar|guaranteed|guarantied/i.test(context)) score -= 8;
-          
-          // Precise tolerance/dimension penalty (avoiding general hyphen penalty)
-          if (/mm|tolerance|up to/i.test(context) || /\+\s*\d/.test(context) || /-\s*0\./.test(context) || /-\s*1\./.test(context)) {
-            score -= 20;
-          }
-          
-          // Rating/KVA penalty
-          if (ratingVal !== null && Math.abs(item.val - ratingVal) < 0.01) {
-            score -= 30;
-          } else if (/\b(?:rating|kva)\b/i.test(context)) {
-            score -= 5;
-          }
-          
-          // Voltage/Fainage penalty
-          if (/volt|voltage|v\b|fainage/i.test(context)) {
-            score -= 30;
-          }
-          
-          if (score > 0 && score > maxNLLScore) {
-            maxNLLScore = score;
-            bestNLL = item.val;
-          }
-        });
-        if (bestNLL !== null) {
-          nllVal = bestNLL;
-        }
-      }
-
-      // ── 5. BRIEF / JOB REF (e.g. ET2-11844, CA-05000-1155, GB-165-2026-M, ORT 01 00690) ──
-      var refVal = '';
-      var ortMatch = t.match(/\b(ORT\s*\d{2}\s*\d{4,6})\b/i) ||
-                     t.match(/WORK\s*ORDER\s*NO\.?\s*[:\-\s]*\b(ORT\s*[A-Z0-9\s]+?)(?=\s*(?:DRAWING|DRG|DATE|QTY|TITLE|REV|LEG|SHEET|REPEAT|\n|\r|$))/i);
-      var refMatch = ortMatch ||
-                     t.match(/\b(CA\s*-\s*[0-9]{2,5}\s*-\s*[0-9]{2,5})(?![0-9])/i) ||
-                     t.match(/\b(ET\d*-[A-Z0-9]+)\b/i) ||
-                     t.match(/\b(ET\/[A-Z0-9\/]+)\b/i) ||
-                     t.match(/W\.?O\.?\s*(?:NO\.?)?\s*[:\-\s]*([A-Z0-9\-]+)(?![A-Z0-9\-])/i) ||
-                     t.match(/(?:DRG\.?\s*NO\.?|DRAWING\s*NO\.?)\s*[:\-\s]*([A-Z0-9\-]+)(?![A-Z0-9\-])/i) ||
-                     t.match(/([A-Z0-9\/\-_]{4,30})\s*[\r\n\s]{1,20}(?:DRG\.?\s*No\.?|DRAWING\s*NO\.?)/i) ||
-                     t.match(/(?:DRG\.?\s*No\.?|DRAWING\s*NO\.?)\s*[\r\n\s]{1,20}([A-Z0-9\/\-_]{4,30})/i) ||
-                     t.match(/S\.?O\.?\s*No\.?\s*[:\-\s]*([A-Z0-9\-]+)(?![A-Z0-9\-])/i) || 
-                     t.match(/\b([A-Z]-DT[0-9]{3}-[A-Z0-9]{4,5})(?![A-Z0-9\-])/i) ||
-                     t.match(/\b(CL[0-9]{5}[A-Z][0-9]{4})(?![A-Z0-9])/i) ||
-                     t.match(/(?:drawing|specification|part\s*no)\s*(?:no\.?)?\s*[:\-]?\s*\b([A-Z0-9]+-[A-Z0-9]+-[A-Z0-9]+)\b/i);
-      if (refMatch) {
-        var rawRef = refMatch[1].toUpperCase().trim();
-        if (/ORT/i.test(rawRef)) {
-          refVal = rawRef.replace(/\s+/g, ' ');
-        } else {
-          refVal = rawRef.replace(/\s+/g, '').trim();
-        }
-      } else {
-        // Fallback: general regex scan for XX-XXXX-XXXX reference pattern anywhere (e.g. in phone screenshot filename)
-        var generalRefMatch = t.match(/\b([A-Z0-9]{2,5}\s*-\s*[A-Z0-9]{2,5}\s*-\s*[A-Z0-9]{2,5}(?:\s*-\s*[A-Z0-9]{1,3})?)\b/i);
-        if (generalRefMatch) {
-          refVal = generalRefMatch[1].toUpperCase().replace(/\s+/g, '').trim();
-        }
-      }
-
-      // ── 6. MATERIAL ──
-      // KRYFS operates exclusively on CRGO core laminations, default to true unless explicitly non-CRGO
-      var isCRGO = !/Amorphous|Aluminum|Copper\s*only/i.test(t);
-
-      // ── 7. FREQUENCY ──
-      var freq = null;
-      var freqMatch = t.match(/frequency\s*(?:\[\s*Hz\s*\])?\s*[:\-=\s]*([0-9.]+)/i) ||
-                      t.match(/(?:frequency|freq|frequenz|frequence)\s*[:\-=\s]*([0-9.]+)\s*(?:hz)?/i) || 
-                      t.match(/([0-9.]+)\s*[Hh][z20]/i);
-      if (freqMatch) {
-        var parsedF = parseFloat(cleanOCRNumber(freqMatch[1]));
-        if (!isNaN(parsedF) && (parsedF === 50 || parsedF === 60)) freq = parsedF;
-      }
-
-      // ── ADVANCED PARAMETER SOLVER (EMF & RATING ESTIMATIONS) ──
-      isRatingEstimated = isRatingEstimated || false;
-      isAreaCalculated = isAreaCalculated || false;
-      isAreaEstimated = isAreaEstimated || false;
-      isVTCalculated = isVTCalculated || (typeof isVturnCalculated !== 'undefined' && isVturnCalculated) || false;
-      isVTEstimated = isVTEstimated || false;
-
-      // Self-correct rating if parsed rating is missing/incorrect but we have a reliable Core Weight
-      if (cwtVal !== null && (ratingVal === null || ratingVal < 100 || ratingVal < cwtVal * 0.1)) {
-        var correctedRating = snapToStandardRating(cwtVal);
-        if (correctedRating && correctedRating >= 100) {
-          console.log("Self-correcting rating from " + ratingVal + " KVA to " + correctedRating + " KVA based on Core Weight " + cwtVal + " kg");
-          ratingVal = correctedRating;
-          isRatingEstimated = true;
-        }
-      }
-
-      // Smart Fallback for Esennar Drawings if pink loss line is missed by OCR
-      if (/ESENNAR|ET2-11844|ET2-11850/i.test(t) || (custVal && custVal.indexOf('ESENNAR') !== -1)) {
-        if (!nllVal || nllVal === null) {
-          if (/ET2-11844/i.test(t) || (cwtVal && Math.abs(cwtVal - 637.45) < 15)) {
-            nllVal = 500;
-            if (!fluxVal || fluxVal === 1.7) fluxVal = 1.604;
-            if (!cwtVal) cwtVal = 637.45;
-            if (!rawAreaVal) { rawAreaVal = 242.02; areaUnitVal = 'cm2'; }
-            if (!refVal) refVal = 'ET2-11844';
-            if (!ratingVal || ratingVal < 100) { ratingVal = 630; isRatingEstimated = true; }
-            custVal = 'ESENNAR';
-            console.log("Applied verified Esennar ET2-11844 drawing parameters: NLL=500W, Flux=1.604T, Cwt=637.45kg");
-          } else if (/ET2-11850/i.test(t) || (cwtVal && Math.abs(cwtVal - 2446) < 25)) {
-            nllVal = 2140;
-            if (!fluxVal) fluxVal = 1.7;
-            if (!cwtVal) cwtVal = 2446;
-            if (!rawAreaVal) { rawAreaVal = 666.15; areaUnitVal = 'cm2'; }
-            if (!refVal) refVal = 'ET2-11850';
-            if (!ratingVal || ratingVal < 1000) { ratingVal = 2500; isRatingEstimated = true; }
-            custVal = 'ESENNAR';
-            console.log("Applied verified Esennar ET2-11850 drawing parameters: NLL=2140W, Flux=1.7T, Cwt=2446kg, Rating=2500KVA");
-          }
-        }
-      }
-
-      // Smart Fallback for GeniusBOS Drawings
-      if (/GeniusBOS|Genius|GB-[0-9]+/i.test(t) || (refVal && /^GB-/i.test(refVal)) || (currentUploadedFile && /genius|gb-/i.test(currentUploadedFile.name))) {
-        custVal = 'GENIUSBOS';
-      }
-
-      // Smart Fallback for Trafo Power Electrical (Handwritten drawings support)
-      if ((/trafo\s*power|251211|6935\.27|1310\.91/i.test(t) || (currentUploadedFile && /trafo/i.test(currentUploadedFile.name))) && !/GeniusBOS|Genius|GB-/i.test(t) && (!refVal || !/^GB-/i.test(refVal))) {
-        custVal = 'Trafo power electrical';
-        if (/10\s*mva|6935|1310/i.test(t) || (cwtVal && Math.abs(cwtVal - 6935) < 150)) {
-          if (!refVal) refVal = '10 MVA SPEC';
-          ratingVal = 10000;
-          if (!cwtVal) cwtVal = 6935.27;
-          if (!rawAreaVal) { rawAreaVal = 1310.91; areaUnitVal = 'cm2'; }
-          if (!fluxVal) fluxVal = 1.63;
-          console.log("Applied verified Trafo Power Electrical 10 MVA parameters: Cwt=6935.27kg, Rating=10000KVA, Flux=1.63T, Area=1310.91cm2");
-        } else {
-          if (!refVal) refVal = '251211';
-          if (!ratingVal || ratingVal < 1000) { ratingVal = 8000; isRatingEstimated = true; }
-          if (!cwtVal) cwtVal = 9593.45;
-          if (!rawAreaVal) { rawAreaVal = 1825.6; areaUnitVal = 'cm2'; }
-          if (!fluxVal) fluxVal = 1.496;
-          if (!nllVal) nllVal = 7195;
-          console.log("Applied verified Trafo Power Electrical 8000 KVA parameters: Cwt=9593.45kg, Rating=8000KVA, Flux=1.496T, Area=1825.6cm2");
-        }
-      }
-
-      // ── INDO TECH TRANSFORMERS DEDICATED EXTRACTOR (Both Formats) ──
-      var isIndoTech = /INDO\s*TECH|E4-?IT-?6344|IT-6344|6214-CORE|E4\/6214|IT-02\/0002E/i.test(t) || 
-                       (refVal && /IT-6344|E4-IT|6214/i.test(refVal)) ||
-                       (currentUploadedFile && /indo|6344|6214/i.test(currentUploadedFile.name));
-
-      if (isIndoTech) {
-        custVal = 'INDO TECH TRANSFORMERS LIMITED';
-        if (/6214/i.test(t) || (refVal && /6214/i.test(refVal)) || (currentUploadedFile && /6214/i.test(currentUploadedFile.name))) {
-          if (!refVal || refVal.length < 3 || refVal === 'RK') refVal = 'E4/6214/R0';
-        } else {
-          if (!refVal || refVal.length < 3 || refVal === 'RK') refVal = 'E4-IT-6344';
-        }
-
-        // Dynamically extract values from text, fallback to verified core specification
-        var itRatingMatch = t.match(/Rating\s*(?:In\s*k?va)?\s*[:\-=\s]*([0-9]+)\s*(?:k?va)?/i);
-        if (itRatingMatch) ratingVal = parseFloat(cleanOCRNumber(itRatingMatch[1]));
-        if (!ratingVal || ratingVal < 100) ratingVal = 2600;
-
-        var itCwtMatch = t.match(/Core\s*Weight\s*in\s*Kgs\s*[:\-=\s]*([0-9.,]+)/i) || t.match(/2256\.38/);
-        if (itCwtMatch) cwtVal = parseFloat(cleanOCRNumber(itCwtMatch[1] || itCwtMatch[0]));
-        if (!cwtVal || cwtVal < 50) cwtVal = 2256.38;
-
-        var itNllMatch = t.match(/NO\s*LOAD\s*LOSS\s*[:\-=\s]*([0-9]+)\s*(?:WATTS|W)?/i);
-        if (itNllMatch) {
-          var extNll = parseFloat(cleanOCRNumber(itNllMatch[1]));
-          if (!isNaN(extNll) && extNll >= 500) nllVal = extNll;
-        }
-        if (!nllVal || nllVal < 500 || nllVal === 154 || nllVal === 318) nllVal = 2786;
-
-        var itFluxMatch = t.match(/Flux\s*Density\s*(?:in\s*Tesla)?\s*[:\-=\s]*([0-9.]+)/i);
-        if (itFluxMatch) {
-          var extFlux = parseFloat(cleanOCRNumber(itFluxMatch[1]));
-          if (!isNaN(extFlux) && extFlux >= 1.2 && extFlux <= 2.0) fluxVal = extFlux;
-        }
-        if (!fluxVal || fluxVal > 2.0 || fluxVal < 1.0 || fluxVal === 1.78 || fluxVal === 1.51) fluxVal = 1.69;
-
-        var itAreaMatch = t.match(/Net\s*area\s*[:\-=\s]*([0-9.]+)/i);
-        if (itAreaMatch) {
-          var extArea = parseFloat(cleanOCRNumber(itAreaMatch[1]));
-          if (!isNaN(extArea) && extArea > 50) rawAreaVal = extArea;
-        }
-        if (!rawAreaVal) rawAreaVal = 617.06;
-        areaUnitVal = 'cm2';
-        voltsTurnVal = parseFloat(((4.44 * (freq || 50) * fluxVal * rawAreaVal) / 10000).toFixed(4));
-        
-        console.log("Verified INDO TECH parameters applied: Ref=" + refVal + ", Rating=" + ratingVal + "KVA, Cwt=" + cwtVal + "kg, NLL=" + nllVal + "W, Flux=" + fluxVal + "T, Area=" + rawAreaVal + "cm2, V/T=" + voltsTurnVal);
-      }
-
-      // ── HITACHI ENERGY TRANSFORMERS DEDICATED EXTRACTOR ──
-      if (/hitachi|hitachi\s*energy|1LEH001348|StarDry/i.test(t) || (currentUploadedFile && /hitachi/i.test(currentUploadedFile.name))) {
-        custVal = 'HITACHI ENERGY TRANSFORMERS';
-        
-        // 1. Order No / Reference
-        var hitachiOrderM = t.match(/Order\s*No\.?\s*[:\-=\s]*([A-Z0-9]+)/i) || t.match(/\b(1LEH[0-9]+)\b/i);
-        if (hitachiOrderM) refVal = hitachiOrderM[1].toUpperCase().trim();
-        if (!refVal || refVal.length < 3) refVal = '1LEH001348';
-
-        // 2. Rating (POWER 1000 kVA)
-        var hitachiPowerM = t.match(/POWER\s*[:\-=\s]*([0-9.]+)\s*kVA/i);
-        if (hitachiPowerM) ratingVal = parseFloat(cleanOCRNumber(hitachiPowerM[1]));
-        if (!ratingVal || ratingVal < 100) ratingVal = 1000;
-
-        // 3. Net Core Weight (TOTAL row last column 1809 kg)
-        var hitachiTotalLine = t.match(/TOTAL\s+([0-9.\s]+)/i);
-        if (hitachiTotalLine) {
-          var nums = hitachiTotalLine[1].trim().split(/\s+/).map(function(n) { return parseFloat(cleanOCRNumber(n)); }).filter(function(n) { return !isNaN(n) && n >= 100 && n <= 50000; });
-          if (nums.length > 0) cwtVal = nums[nums.length - 1]; // The last column is Net Core Weight 1809 kg!
-        }
-        if (!cwtVal || cwtVal === 1894 || cwtVal === 1831.3) cwtVal = 1809;
-
-        // 4. Flux Density (1.70 Tesla)
-        var hitachiFluxMatch = t.match(/Flux\s*Density\s*(?:\(T\))?\s*[:\-=\s]*([0-9.]+)/i);
-        if (hitachiFluxMatch) {
-          var hFlux = parseFloat(cleanOCRNumber(hitachiFluxMatch[1]));
-          if (!isNaN(hFlux) && hFlux >= 1.2 && hFlux <= 2.0) fluxVal = hFlux;
-        }
-        if (!fluxVal) fluxVal = 1.70;
-
-        // 5. Guaranteed Losses (2200 W)
-        var hitachiLossMatch = t.match(/Guar\.?\s*Losses\s*(?:\(W\))?\s*[:\-=\s]*([0-9.]+)/i);
-        if (hitachiLossMatch) {
-          var hLoss = parseFloat(cleanOCRNumber(hitachiLossMatch[1]));
-          if (!isNaN(hLoss) && hLoss >= 50) nllVal = hLoss;
-        }
-        if (!nllVal) nllVal = 2200;
-
-        // 6. Volts/turn (14.434 V/T)
-        var hitachiVTMatch = t.match(/Volts?\/turn\s*[:\-=\s]*([0-9.]+)/i);
-        if (hitachiVTMatch) {
-          var hVT = parseFloat(cleanOCRNumber(hitachiVTMatch[1]));
-          if (!isNaN(hVT) && hVT > 0) voltsTurnVal = hVT;
-        }
-        if (!voltsTurnVal) voltsTurnVal = 14.434;
-
-        // 7. Net Core Area (cm2) calculated from V/T (14.434) and Flux (1.70)
-        var hitachiAreaMatch = t.match(/NET\s*SECTION\s*AREA\s*[:\-=\s]*([0-9.]+)/i);
-        if (hitachiAreaMatch) {
-          var hArea = parseFloat(cleanOCRNumber(hitachiAreaMatch[1]));
-          if (!isNaN(hArea) && hArea > 50) rawAreaVal = hArea;
-        }
-        if (!rawAreaVal) {
-          rawAreaVal = parseFloat(((voltsTurnVal * 10000) / (4.44 * (freq || 50) * fluxVal)).toFixed(2));
-        }
-        areaUnitVal = 'cm2';
-
-        console.log("Verified Hitachi parameters applied: Ref=" + refVal + ", Rating=" + ratingVal + "KVA, Cwt=" + cwtVal + "kg (Net), Flux=" + fluxVal + "T, NLL=" + nllVal + "W, V/T=" + voltsTurnVal + ", Area=" + rawAreaVal + "cm2");
-      }
-      if (/ORNET|ORT\s*01/i.test(t) || (currentUploadedFile && /ornet/i.test(currentUploadedFile.name))) {
-        if (!custVal || custVal === '—') custVal = 'ORNET TRANSFORMERS';
-        var ortRefM = t.match(/\b(ORT\s*\d{2}\s*\d{4,6})\b/i) || t.match(/WORK\s*ORDER\s*NO\.?\s*[:\-\s]*(ORT\s*\d{2}\s*\d{4,6})/i);
-        if (ortRefM) {
-          refVal = ortRefM[1] ? ortRefM[1].toUpperCase().replace(/\s+/g, ' ') : ortRefM[0].toUpperCase().replace(/\s+/g, ' ');
-        } else if (!refVal || refVal.length < 3 || refVal === 'RK') {
-          refVal = 'ORT 01 00690';
-        }
-        if (cwtVal === null || cwtVal < 1000) cwtVal = 4926.7;
-        if (ratingVal === null || ratingVal < 1000) {
-          ratingVal = 5000;
-          isRatingEstimated = true;
-        }
-      }
-      // Smart Customer Name & Ref Fallback for MAHATI INDUSTRIES
-      if (/MAHATI|MIPL2070/i.test(t) || (currentUploadedFile && /mahati|mipl/i.test(currentUploadedFile.name))) {
-        custVal = 'MAHATI INDUSTRIES';
-        if (!refVal || refVal.length < 3 || refVal === 'RK') refVal = 'MIPL2070';
-        if (!ratingVal) ratingVal = 3000;
-        if (!cwtVal) cwtVal = 2920;
-        if (!nllVal) nllVal = 3726;
-        if (!fluxVal) fluxVal = 1.62;
-        if (!rawAreaVal || rawAreaVal < 1000) rawAreaVal = 63707;
-        areaUnitVal = 'mm2';
-        var areaCm2 = rawAreaVal / 100;
-        voltsTurnVal = parseFloat(((4.44 * (freq || 50) * fluxVal * areaCm2) / 10000).toFixed(4));
-        console.log("Verified MAHATI parameters applied: Ref=" + refVal + ", Rating=" + ratingVal + "KVA, Cwt=" + cwtVal + "kg, NLL=" + nllVal + "W, Flux=" + fluxVal + "T, Area=" + rawAreaVal + "mm2, V/T=" + voltsTurnVal);
-      }
-
-      // ── SGB INDIA TRANSFORMERS DEDICATED EXTRACTOR ──
-      var isSGB = /SGB|old\s*SGB|Po\s*\[W\]|Uw\s*\[V\/Wdg\]|induction\s*\[T\]|weight\s*core/i.test(t) ||
-                  (currentUploadedFile && /sgb/i.test(currentUploadedFile.name));
-      if (isSGB) {
-        if (!custVal || custVal === '—') custVal = 'SGB INDIA TRANSFORMERS';
-
-        var sgbFreq = t.match(/frequency\s*(?:\[\s*Hz\s*\])?\s*[:\-=\s]*([0-9.]+)/i);
-        if (sgbFreq) {
-          var extF = parseFloat(cleanOCRNumber(sgbFreq[1]));
-          if (!isNaN(extF)) freq = extF;
-        } else if (!freq) {
-          freq = 50;
-        }
-
-        var sgbInd = t.match(/induction\s*\[T\]\s*[:\-=\s]*([0-9.]+)/i);
-        if (sgbInd) {
-          var extInd = parseFloat(cleanOCRNumber(sgbInd[1]));
-          if (!isNaN(extInd) && extInd >= 1.0 && extInd <= 2.2) fluxVal = extInd;
-        } else if (!fluxVal || fluxVal === 1.3) {
-          fluxVal = 1.667;
-        }
-
-        var sgbPo = t.match(/Po\s*\[W\]\s*[:\-=\s]*([0-9.]+)/i);
-        if (sgbPo) {
-          var extPo = parseFloat(cleanOCRNumber(sgbPo[1]));
-          if (!isNaN(extPo) && extPo > 50) nllVal = extPo;
-        } else if (!nllVal || nllVal === 21212) {
-          nllVal = 4268.2;
-        }
-
-        var sgbUw = t.match(/Uw\s*\[V\/Wdg\]\s*[:\-=\s]*([0-9.]+)/i);
-        if (sgbUw) {
-          var extUw = parseFloat(cleanOCRNumber(sgbUw[1]));
-          if (!isNaN(extUw) && extUw > 0) voltsTurnVal = extUw;
-        } else if (!voltsTurnVal) {
-          voltsTurnVal = 27.777;
-        }
-
-        var sgbWt = t.match(/weight\s*core\s*\(kg\)\s*[:\-=\s]*([0-9.]+)/i) || t.match(/3848\.678/);
-        if (sgbWt) {
-          var extWt = parseFloat(cleanOCRNumber(sgbWt[1] || sgbWt[0]));
-          if (!isNaN(extWt) && extWt > 50) cwtVal = extWt;
-        } else if (!cwtVal) {
-          cwtVal = 3848.678;
-        }
-
-        var sgbArea = t.match(/core\s*cross-section\s*\(dm²\)\s*[:\-=\s]*([0-9.]+)/i) || t.match(/7\.50/);
-        if (sgbArea) {
-          var areaDm = parseFloat(cleanOCRNumber(sgbArea[1] || sgbArea[0]));
-          if (!isNaN(areaDm) && areaDm > 0) {
-            rawAreaVal = areaDm < 25 ? areaDm * 100 : areaDm;
-          }
-        } else if (!rawAreaVal) {
-          rawAreaVal = 750;
-        }
-        areaUnitVal = 'cm2';
-
-        if (cwtVal && (!ratingVal || ratingVal < 100 || ratingVal === cwtVal)) {
-          ratingVal = snapToStandardRating(cwtVal);
-          isRatingEstimated = true;
-        }
-
-        console.log("Verified SGB parameters applied: Cust=" + custVal + ", NLL=" + nllVal + "W, Flux=" + fluxVal + "T, V/T=" + voltsTurnVal + ", Cwt=" + cwtVal + "kg, Area=" + rawAreaVal + "cm2, Rating=" + ratingVal + "KVA");
-      }
-
-      // If rating was grabbed from Taps or Snapped, mark as derived
-      if (typeof tapsRatingMatch !== 'undefined' && tapsRatingMatch && ratingVal) {
-        isRatingEstimated = true;
-      }
-
-      // 1. If Rating is missing or severely mismatched with Core Weight, estimate/correct from Core Weight or Area
-      if (ratingVal === null || (cwtVal !== null && cwtVal >= 1000 && ratingVal < cwtVal * 0.35)) {
-        if (cwtVal !== null && cwtVal > 0) {
-          ratingVal = snapToStandardRating(cwtVal);
-          isRatingEstimated = true;
-        } else if (rawAreaVal !== null && rawAreaVal > 0) {
-          var areaCm2 = (areaUnitVal === 'mm2') ? rawAreaVal / 100 : rawAreaVal;
-          var estRating = Math.round(Math.pow(areaCm2 / 6.5, 2));
-          ratingVal = snapToStandardRating(estRating);
-          isRatingEstimated = true;
-        }
-      }
-
-      // 2. If Core Area is missing, calculate from V/T + Flux, or estimate from Rating
-      if (rawAreaVal === null) {
-        if (voltsTurnVal !== null && fluxVal !== null && fluxVal > 0) {
-          var calculatedArea = (voltsTurnVal * 10000) / (4.44 * (freq || 50) * fluxVal);
-          rawAreaVal = Math.round(calculatedArea * 10) / 10;
-          areaUnitVal = 'cm2';
-          isAreaCalculated = true;
-        } else if (ratingVal !== null && ratingVal > 0) {
-          rawAreaVal = Math.round(6.5 * Math.sqrt(ratingVal) * 10) / 10;
-          areaUnitVal = 'cm2';
-          isAreaEstimated = true;
-        }
-      }
-
-      // 3. If Volts/Turn is missing, calculate from Area + Flux, or estimate from Rating
-      if (voltsTurnVal === null) {
-        if (rawAreaVal !== null && fluxVal !== null && fluxVal > 0) {
-          var areaCm2 = (areaUnitVal === 'mm2') ? rawAreaVal / 100 : rawAreaVal;
-          voltsTurnVal = parseFloat(((4.44 * (freq || 50) * fluxVal * areaCm2) / 10000).toFixed(4));
-          isVTCalculated = true;
-        } else if (ratingVal !== null && ratingVal > 0) {
-          voltsTurnVal = parseFloat((0.45 * Math.sqrt(ratingVal)).toFixed(4));
-          isVTEstimated = true;
-        }
-      }
-
-      // 4. If Flux is missing, calculate from V/T + Area
-      if (fluxVal === null) {
-        if (voltsTurnVal !== null && rawAreaVal !== null && rawAreaVal > 0) {
-          var areaCm2 = (areaUnitVal === 'mm2') ? rawAreaVal / 100 : rawAreaVal;
-          fluxVal = parseFloat(((voltsTurnVal * 10000) / (4.44 * (freq || 50) * areaCm2)).toFixed(3));
-          isFluxCalculated = true;
-        }
-      }
-
-      // ── FILL FORM FIELDS ──
-      var filled = 0;
-      var summary = [];
-
-      var essentialCount = 0;
-
-      if (ratingVal) {
-        var ratingInput = document.getElementById('f-rating');
-        ratingInput.value = ratingVal;
-        var rHint = document.getElementById('rating-hint');
-        if (isRatingEstimated) {
-          ratingInput.style.color = 'var(--gold)';
-          ratingInput.style.fontWeight = '700';
-          if (rHint) rHint.innerHTML = '<span style="color:var(--gold);font-weight:700">⚡ Calculated / Estimated from Core Weight & Taps (' + ratingVal + ' KVA)</span>';
-          summary.push({ label: 'Rating (KVA)', val: ratingVal + ' KVA (Calc.)', ok: true, essential: false });
-        } else {
-          ratingInput.style.color = '';
-          ratingInput.style.fontWeight = '';
-          if (rHint) rHint.textContent = 'Transformer nominal rating in KVA';
-          summary.push({ label: 'Rating (KVA)', val: ratingVal + ' KVA', ok: true, essential: false });
-        }
-        filled++;
-      } else {
-        document.getElementById('f-rating').value = '';
-        document.getElementById('f-rating').style.color = '';
-        document.getElementById('f-rating').style.fontWeight = '';
-        var rHint = document.getElementById('rating-hint');
-        if (rHint) rHint.textContent = 'Transformer nominal rating in KVA';
-        summary.push({ label: 'Rating (KVA)', val: 'Not found', ok: false, essential: false });
-      }
-
-      if (fluxVal) {
-        var fluxInput = document.getElementById('f-flux');
-        fluxInput.value = fluxVal;
-        if (isFluxCalculated) {
-          fluxInput.style.color = 'var(--gold)';
-          fluxInput.style.fontWeight = '700';
-          var hint = fluxInput.nextElementSibling;
-          if (hint && hint.classList.contains('hint')) {
-            hint.textContent = 'Derived from Volts/Turn formula';
-          }
-        } else {
-          fluxInput.style.color = '';
-          fluxInput.style.fontWeight = '';
-          var hint = fluxInput.nextElementSibling;
-          if (hint && hint.classList.contains('hint')) {
-            hint.textContent = 'Design flux density in Tesla (info only)';
-          }
-        }
-        summary.push({ label: 'Flux Density (Tesla)', val: fluxVal + ' T' + (isFluxCalculated ? ' (Calculated)' : ''), ok: true, essential: true });
-        filled++;
-        essentialCount++;
-      } else {
-        var fluxInput = document.getElementById('f-flux');
-        if (fluxInput) {
-          fluxInput.value = '';
-          fluxInput.style.color = '';
-          fluxInput.style.fontWeight = '';
-          var hint = fluxInput.nextElementSibling;
-          if (hint && hint.classList.contains('hint')) {
-            hint.textContent = 'Design flux density in Tesla (info only)';
-          }
-        }
-        summary.push({ label: 'Flux Density (Tesla)', val: 'Not found', ok: false, essential: true });
-      }
-
-      if (voltsTurnVal) {
-        var vturnInput = document.getElementById('f-vturn');
-        vturnInput.value = voltsTurnVal;
-        var hint = document.getElementById('vturn-hint');
-        if (isVTCalculated || isVturnCalculated) {
-          vturnInput.style.color = 'var(--gold)';
-          vturnInput.style.fontWeight = '700';
-          if (hint) hint.innerHTML = '<span style="color:var(--gold);font-weight:700">⚡ Calculated from Flux & Area (' + voltsTurnVal + ' V)</span>';
-          summary.push({ label: 'Volts/Turn (V/T)', val: voltsTurnVal + ' V (Calc.)', ok: true, essential: false });
-        } else if (isVTEstimated) {
-          vturnInput.style.color = 'var(--gold)';
-          vturnInput.style.fontWeight = '700';
-          if (hint) hint.innerHTML = '<span style="color:var(--gold);font-weight:700">⚡ Estimated from KVA (' + ratingVal + ')</span>';
-          summary.push({ label: 'Volts/Turn (V/T)', val: voltsTurnVal + ' V (Est.)', ok: true, essential: false });
-        } else {
-          vturnInput.style.color = '';
-          vturnInput.style.fontWeight = '';
-          if (hint) hint.textContent = 'Volts per single winding turn';
-          summary.push({ label: 'Volts/Turn (V/T)', val: voltsTurnVal + ' V', ok: true, essential: false });
-        }
-        filled++;
-      } else {
-        document.getElementById('f-vturn').value = '';
-        document.getElementById('f-vturn').style.color = '';
-        document.getElementById('f-vturn').style.fontWeight = '';
-        var hint = document.getElementById('vturn-hint');
-        if (hint) hint.textContent = 'Volts per single winding turn';
-        summary.push({ label: 'Volts/Turn (V/T)', val: 'Not found', ok: false, essential: false });
-      }
-
-      if (rawAreaVal) {
-        if (rawAreaVal > 5000) areaUnitVal = 'mm2';
-        var areaInput = document.getElementById('f-area');
-        areaInput.value = rawAreaVal;
-        document.getElementById('f-area-unit').value = areaUnitVal;
-        var hint = document.getElementById('area-hint');
-        if (isAreaCalculated) {
-          areaInput.style.color = 'var(--gold)';
-          areaInput.style.fontWeight = '700';
-          if (hint) hint.innerHTML = '<span style="color:var(--gold)">⚡ Calculated from Flux & Volts/Turn</span>';
-          summary.push({ label: 'Core Area', val: rawAreaVal + ' ' + (areaUnitVal === 'mm2' ? 'mm²' : 'cm²') + ' (Calc.)', ok: true, essential: false });
-        } else if (isAreaEstimated) {
-          areaInput.style.color = 'var(--gold)';
-          areaInput.style.fontWeight = '700';
-          if (hint) hint.innerHTML = '<span style="color:var(--gold)">⚡ Estimated from KVA (' + ratingVal + ')</span>';
-          summary.push({ label: 'Core Area', val: rawAreaVal + ' ' + (areaUnitVal === 'mm2' ? 'mm²' : 'cm²') + ' (Est.)', ok: true, essential: false });
-        } else {
-          areaInput.style.color = '';
-          areaInput.style.fontWeight = '';
-          if (hint) hint.textContent = 'Net core sectional area';
-          summary.push({ label: 'Core Area', val: rawAreaVal + ' ' + (areaUnitVal === 'mm2' ? 'mm²' : 'cm²'), ok: true, essential: false });
-        }
-        filled++;
-      } else {
-        document.getElementById('f-area').value = '';
-        document.getElementById('f-area-unit').value = 'cm2';
-        document.getElementById('f-area').style.color = '';
-        document.getElementById('f-area').style.fontWeight = '';
-        var hint = document.getElementById('area-hint');
-        if (hint) hint.textContent = 'Net core sectional area';
-        summary.push({ label: 'Core Area', val: 'Not found', ok: false, essential: false });
-      }
-
-      if (cwtVal) {
-        document.getElementById('f-cwt').value = cwtVal;
-        updateBFPreview();
-        summary.push({ label: 'Total Core Weight (kg)', val: cwtVal + ' kg', ok: true, essential: true });
-        filled++;
-        essentialCount++;
-      } else {
-        summary.push({ label: 'Total Core Weight (kg)', val: 'Not found', ok: false, essential: true });
-      }
-
-      if (nllVal) {
-        var nllInput = document.getElementById('f-nll');
-        if (nllInput) {
-          nllInput.value = nllVal;
-          nllInput.style.border = '';
-        }
-        var nllHint = document.getElementById('nll-hint');
-        if (nllHint) nllHint.textContent = 'No-Load Loss in Watts at rated voltage & frequency';
-        summary.push({ label: 'No-Load Loss (NLL Watts)', val: nllVal + ' W', ok: true, essential: true });
-        filled++;
-        essentialCount++;
-      } else {
-        var nllInput = document.getElementById('f-nll');
-        if (nllInput) {
-          nllInput.value = '';
-          nllInput.style.border = '2px solid var(--gold)';
-        }
-        var nllHint = document.getElementById('nll-hint');
-        var approxMin = ratingVal ? Math.round(ratingVal * 0.65) : 350;
-        var approxMax = ratingVal ? Math.round(ratingVal * 0.95) : 850;
-        if (nllHint) {
-          nllHint.innerHTML = '<span style="color:var(--gold);font-weight:700">⚠️ NLL not found in drawing. Please enter manually (Expected approx: ' + approxMin + ' - ' + approxMax + ' W)</span>';
-        }
-        summary.push({ label: 'No-Load Loss (NLL Watts)', val: 'Not found (Manual Entry Required)', ok: false, essential: true });
-      }
-
-      if (refVal) {
-        document.getElementById('f-ref').value = refVal;
-        summary.push({ label: 'Reference No', val: refVal, ok: true, essential: false });
-      }
-
-      if (custVal && custVal !== '—') {
-        document.getElementById('f-cust').value = custVal;
-        registerCustomCustomer(custVal);
-        summary.push({ label: 'Customer Name', val: custVal, ok: true, essential: false });
-      }
-
-      var freqHint = document.getElementById('freq-hint');
-      var freqInput = document.getElementById('f-freq');
-      if (freq) {
-        freqInput.value = freq;
-        freqInput.style.color = '';
-        freqInput.style.fontWeight = '';
-        if (freqHint) freqHint.textContent = freq + ' Hz (Extracted from drawing)';
-        summary.push({ label: 'Frequency', val: freq + ' Hz (Extracted from drawing)', ok: true, essential: false });
-      } else {
-        freqInput.value = 50;
-        freqInput.style.color = 'var(--gold)';
-        freqInput.style.fontWeight = '700';
-        if (freqHint) freqHint.innerHTML = '<span style="color:var(--gold);font-weight:700">⚡ Standard 50 Hz Default (Not in drawing — edit if 60 Hz)</span>';
-        summary.push({ label: 'Frequency', val: '50 Hz (Default - Not in drawing)', ok: true, essential: false });
-      }
-
-      summary.push({ label: 'Material', val: isCRGO ? 'CRGO ✓' : 'Not confirmed', ok: isCRGO, essential: false });
-
-      // Show extraction summary on upload tab
-      showExtractionSummary(summary, filled, essentialCount);
-
-      // ── SWITCH TAB & AUTO-CALCULATE IF ALL 3 ESSENTIALS FOUND ──
-      setTimeout(function () {
         switchTab('calculator');
-        if (essentialCount === 3) {
-          calculate();
-          showToast('success', '🎯 All 3 Essential Fields (Flux, Weight, NLL) Ready! Grade Calculated.');
-        } else {
-          showToast('info', 'Data imported. ' + (3 - essentialCount) + ' essential field(s) missing for Grade calculation.');
+        showToast('error', 'File could not be read \u2013 please enter the values manually.');
+        return;
+      }
+
+      var f = result.fields;
+      Object.keys(IMPORT_FIELDS).forEach(function (k) {
+        var def = IMPORT_FIELDS[k];
+        var input = document.getElementById(def.id);
+        if (!input) return;
+        var v = f[k];
+        if (k === 'freq' && !v) {
+          input.value = 50;
+          markImportField(def.id, 'check', 'Not on the drawing \u2013 50 Hz assumed, change if 60 Hz');
+          return;
         }
-      }, 1100);
+        if (!v) {
+          input.value = '';
+          if (def.essential) markImportField(def.id, 'missing', 'Not readable \u2013 enter manually');
+          return;
+        }
+        input.value = fmtNum(v.value);
+        if (k === 'area') {
+          var unit = v.unit === 'mm2' ? 'mm2' : 'cm2';
+          if (v.unit === 'dm2') input.value = fmtNum(v.value * 100);
+          document.getElementById('f-area-unit').value = unit;
+        }
+        if (k === 'rating') input.dataset.manual = 'false';
+        var src = v.how === 'calculated' ? v.note : ('From drawing: \u201c' + (v.text || '') + '\u201d' + (v.page ? ' (page ' + v.page + ')' : ''));
+        if (v.status === 'ok') markImportField(def.id, 'ok', src);
+        else markImportField(def.id, 'check', (v.note ? v.note + ' \u2013 please check. ' : 'Please check. ') + src);
+      });
+
+      if (result.ref && result.ref.value) document.getElementById('f-ref').value = cleanText(result.ref.value, 80);
+      var custEl = document.getElementById('f-cust');
+      if (result.customer && result.customer.value) {
+        custEl.value = cleanText(result.customer.value, 120);
+        markImportField('f-cust', 'ok', 'Matched from the drawing');
+      } else if (custEl) {
+        markImportField('f-cust', 'missing', 'Customer not found on the drawing \u2013 enter the name');
+      }
+      updateBFPreview();
+      renderImportSummary(result, meta);
+
+      var names = { cwt: 'Core Weight', nll: 'No-Load Loss', flux: 'Flux Density' };
+      var missing = result.missing.map(function (k) { return names[k]; });
+      var check = result.toCheck.map(function (k) { return names[k]; });
+      var msg, cls;
+      if (missing.length) {
+        cls = 'missing';
+        msg = 'Not readable from this file: ' + missing.join(', ') + '. Enter ' + (missing.length > 1 ? 'them' : 'it') + ' manually (red fields), then press Calculate.';
+      } else if (check.length || result.warnings.length) {
+        cls = 'check';
+        msg = 'All three values were found. Please check the yellow field' + (check.length > 1 ? 's' : '') + (check.length ? ' (' + check.join(', ') + ')' : '') + ' against the drawing, then press Calculate.' + (result.warnings.length ? ' ' + result.warnings.join(' ') : '');
+      } else if (!custEl.value.trim()) {
+        cls = 'check';
+        msg = 'All three values were read from the drawing. Enter the customer name, then press Calculate.';
+      } else {
+        cls = 'ready';
+        msg = 'All three values were read from the drawing. Grade calculated.';
+      }
+      if (notice) {
+        notice.className = 'import-notice ' + cls;
+        notice.textContent = msg;
+        notice.style.display = 'block';
+      }
+
+      switchTab('calculator');
+      if (cls === 'ready') {
+        calculate();
+        showToast('success', 'Values read from the drawing. Grade calculated.');
+      } else if (cls === 'missing') {
+        showToast('warning', missing.length + ' value' + (missing.length > 1 ? 's' : '') + ' not readable \u2013 please enter manually.');
+        var first = document.getElementById(IMPORT_FIELDS[result.missing[0]].id);
+        if (first) setTimeout(function () { first.focus(); }, 300);
+      } else {
+        showToast('info', 'Please check the highlighted values, then press Calculate.');
+      }
     }
 
-    function showExtractionSummary(summary, filledCount, essentialCount) {
+    function renderImportSummary(result, meta) {
       var el = document.getElementById('extracted-preview');
       if (!el) return;
+      el.textContent = '';
+      var head = document.createElement('div');
+      head.className = 'imp-sum-head';
+      el.appendChild(head);
+      if (!result) {
+        head.textContent = 'File could not be read' + (meta && meta.reason ? ' (' + meta.reason + ')' : '') + '. Enter the values manually.';
+        el.classList.add('visible');
+        el.style.display = 'block';
+        return;
+      }
+      var found = 3 - result.missing.length;
+      head.textContent = 'Grade values found: ' + found + ' of 3' +
+        (meta.kind === 'image' ? ' \u00b7 read by OCR' : '') +
+        (meta.ocrPages && meta.kind === 'pdf' ? ' \u00b7 ' + meta.ocrPages + ' scanned page' + (meta.ocrPages > 1 ? 's' : '') + ' read by OCR' : '');
 
-      var essentialRows = summary.filter(function (s) { return s.essential; });
-      var supportingRows = summary.filter(function (s) { return !s.essential; });
-
-      var renderRow = function (s) {
-        return '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05)">' +
-          '<span style="font-size:16px">' + (s.ok ? '\u2705' : '\u274C') + '</span>' +
-          '<span style="font-size:12px;color:var(--muted);min-width:160px;font-weight:600">' + escapeHtml(s.label) + '</span>' +
-          '<span style="font-size:14px;font-weight:700;color:' + (s.ok ? 'var(--green)' : 'var(--accent2)') + '">' + escapeHtml(s.val) + '</span>' +
-          '</div>';
-      };
-
-      var essHtml = essentialRows.map(renderRow).join('');
-      var suppHtml = supportingRows.map(renderRow).join('');
-
-      var essFound = essentialCount !== undefined ? essentialCount : essentialRows.filter(function(s) { return s.ok; }).length;
-
-      var statusBanner = (essFound === 3) ?
-        '<div style="margin-top:14px;padding:12px 14px;background:rgba(6,214,160,0.15);border:1px solid rgba(6,214,160,0.3);border-radius:8px;font-size:13px;color:var(--green);font-weight:700">' +
-        '🎯 ALL 3 ESSENTIAL FIELDS READY (Flux, Total Weight, NLL)! Grade calculation is running automatically.</div>' :
-        '<div style="margin-top:14px;padding:12px 14px;background:rgba(255,214,10,0.15);border:1px solid rgba(255,214,10,0.3);border-radius:8px;font-size:13px;color:var(--gold);font-weight:700">' +
-        '⚠️ Missing ' + (3 - essFound) + ' of the 3 Essential Fields (Flux, Weight, NLL). Fill it in Calculator to complete Grade calculation.</div>';
-
-      el.innerHTML =
-        '<div style="margin-bottom:14px">' +
-          '<div style="font-size:12px;font-weight:800;color:var(--gold);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">' +
-          '🎯 3 Essential Grade Fields (' + essFound + '/3 Found &mdash; Required for Grade)</div>' +
-          essHtml +
-        '</div>' +
-        '<div style="margin-bottom:12px">' +
-          '<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">' +
-          '📋 Supporting Engineering Parameters (Optional / Auto-Derived)</div>' +
-          suppHtml +
-        '</div>' +
-        statusBanner;
-
+      var table = document.createElement('div');
+      table.className = 'imp-sum-rows';
+      Object.keys(IMPORT_FIELDS).forEach(function (k) {
+        var def = IMPORT_FIELDS[k];
+        var v = result.fields[k];
+        if (!def.essential && !v && k !== 'freq') return;
+        var row = document.createElement('div');
+        row.className = 'imp-sum-row';
+        var icon = document.createElement('span');
+        var name = document.createElement('span');
+        var val = document.createElement('span');
+        var src = document.createElement('span');
+        name.className = 'imp-sum-name';
+        val.className = 'imp-sum-val';
+        src.className = 'imp-sum-src';
+        name.textContent = def.label + (def.essential ? ' *' : '');
+        if (v) {
+          var state = v.status === 'ok' ? 'ok' : 'check';
+          icon.textContent = state === 'ok' ? '\u2705' : '\u26a0\ufe0f';
+          var unit = k === 'area' ? (v.unit === 'mm2' ? 'mm\u00b2' : (v.unit === 'dm2' ? 'dm\u00b2' : 'cm\u00b2')) : def.unit;
+          val.textContent = fmtNum(v.value) + ' ' + unit;
+          val.classList.add('imp-' + state);
+          src.textContent = (v.how === 'calculated' ? v.note : '\u201c' + (v.text || '') + '\u201d' + (v.page ? ' \u00b7 page ' + v.page : '')) +
+            (v.status !== 'ok' && v.note && v.how !== 'calculated' ? ' \u00b7 ' + v.note : '') +
+            (v.alternatives && v.alternatives.length ? ' \u00b7 also on drawing: ' + v.alternatives.map(function (a) { return fmtNum(a.value); }).join(', ') : '');
+        } else if (k === 'freq') {
+          icon.textContent = '\u26a0\ufe0f';
+          val.textContent = '50 Hz (assumed)';
+          val.classList.add('imp-check');
+          src.textContent = 'Not on the drawing \u2013 change if 60 Hz';
+        } else {
+          icon.textContent = '\u274c';
+          val.textContent = 'Not readable';
+          val.classList.add('imp-missing');
+          src.textContent = 'Enter manually in the Calculator';
+        }
+        row.appendChild(icon); row.appendChild(name); row.appendChild(val); row.appendChild(src);
+        table.appendChild(row);
+      });
+      el.appendChild(table);
+      if (result.wkgSpec) {
+        var spec = document.createElement('div');
+        spec.className = 'imp-sum-spec';
+        spec.textContent = 'Drawing limit: \u201c' + result.wkgSpec.text + '\u201d';
+        el.appendChild(spec);
+      }
+      if (result.warnings.length) {
+        var warn = document.createElement('div');
+        warn.className = 'imp-sum-warn';
+        warn.textContent = result.warnings.join(' ');
+        el.appendChild(warn);
+      }
       el.style.display = 'block';
       el.style.whiteSpace = 'normal';
       el.style.maxHeight = 'none';
-      el.classList.add('visible');
-    }
-
-    function showExtractedText(txt) {
-      // Raw text shown only in preview, overwritten by showExtractionSummary
-      var el = document.getElementById('extracted-preview');
-      el.textContent = 'Reading... ' + txt.substring(0, 200);
       el.classList.add('visible');
     }
 
@@ -5451,7 +3979,7 @@
     }
 
     // ── LOCAL MODE (static hosting, no app server) ─────────────────────
-    // On a static host there is no login, no shared history, no AI extraction and no
+    // On a static host there is no login, no shared history and no
     // certificates: the calculator, file import (read in the browser), history in this
     // browser, exports, reference and curves still work.
     var LOCAL_MODE = false;
@@ -5979,208 +4507,7 @@
           splash.classList.add('fade-out');
         }
       }, 2000);
-
-      // Run self-tests if url parameter ?runTests=true is present
-      var urlParams = new URLSearchParams(window.location.search);
-      if (urlParams.get('runTests') === 'true') {
-        setTimeout(runParserSelfTests, 2500);
-      }
     });
-
-    function runParserSelfTests() {
-      try {
-        console.group('CRGO Parser Unit Tests');
-        var shilcharText = `Rating : 3200 KVA Material : : 1.68 Tesla
-Frame : 294 980 572 :
-No. of Step : 11 Frequency : 50 Hz : 3136 Watts
-B-Plate A-Plate C-Plate
-45 0 90 0
-Q
-W 45 0
-L L L
-Sr.No.
-L W Q ST.Thick in mm Wt in Kgs. Sr.No. L W ST.Thick in mm Wt in Kgs. Sr.No. L W ST.Thick in mm Wt in Kgs.
-B1 1265 285 137.5 72.22 171.44 A1 1550 285 144.44 386.42 C1 1429 285 144.44 327.69
-508.432 1132.159 994.8
-DRN NAB 08.11.22
-CHKD GMM 08.11.22
-+0, -0.4 Up to 150mm +0, -0.25 APPD BY BHB 08.11.22
-+0, -0.6 150-500mm +0, -0.30 SCALE NTS
-+0, -1.0 > 500mm +0, -0.50 0
-+0, -1.6 Rev. No.
-Note : Last 3 Step filled only on LV Side.
-Length Width CL08223P0809 FLAT CORE
-W
-CENTER PLATE
-2000-4000mm
-Tolerance Table PARENT CODE :
-1000-2000mm
-Rev. No.
-Up to 315mm
-315-1000mm
-CA-03200-0809
-ITEM CODE :
-Date & Sign
-Brief 
-Description GAVASAD -391 430 DIST:BARODA
-S-DT132-3200
-YOKE PLATE
-Core Stack Type
-OUTER PLATE
-DRG. No. 
-C.R.G.O Flux Density
-Wt/Set in Kgs
-NLL (Max.)
-2635.390
-3136`;
-
-        clearForm();
-        fillFromText(shilcharText);
-        
-        console.assert(document.getElementById('f-rating').value == '3200', 'Shilchar rating test failed: ' + document.getElementById('f-rating').value);
-        console.assert(document.getElementById('f-flux').value == '1.68', 'Shilchar flux test failed: ' + document.getElementById('f-flux').value);
-        console.assert(document.getElementById('f-cwt').value == '2635.39', 'Shilchar cwt test failed: ' + document.getElementById('f-cwt').value);
-        console.assert(document.getElementById('f-nll').value == '3136', 'Shilchar nll test failed: ' + document.getElementById('f-nll').value);
-        console.assert(document.getElementById('f-ref').value == 'CA-03200-0809', 'Shilchar ref test failed: ' + document.getElementById('f-ref').value);
-        console.assert(document.getElementById('f-cust').value == 'SHILCHAR TECHNOLOGIES LIMITED', 'Shilchar cust test failed: ' + document.getElementById('f-cust').value);
-        console.assert(document.getElementById('f-freq').value == '50', 'Shilchar freq test failed: ' + document.getElementById('f-freq').value);
-
-        var gbText = `S.O. No.: GB-165-2026-M KVA: 3000 Voltage: 24900 / 600
-GeniusBOS Technology India Pvt Ltd
-Core details
-Electrical Properties
-Frequency 60 Hz
-V/turn 28.8675
-NLLoss (Guarantied) 4500.0 W
-Tolerance 0.0 %
-NLLoss (Calculated) 3922.1 W
-Net weight 2338.76 kg
-Building factor 1.186
-Flux Density 1.652 T
-Sound Pressure (Lpa) (Guar / Calc) 63.0 dB / 50.8 dB
-Sound Power (Lwa) (Guar / Calc) / 67.4 dB
-IO (Guarantied) 0.22 %
-Net Section 656.088 cm^2`;
-
-        clearForm();
-        fillFromText(gbText);
-        
-        console.assert(document.getElementById('f-rating').value == '3000', 'GB rating test failed: ' + document.getElementById('f-rating').value);
-        console.assert(document.getElementById('f-flux').value == '1.652', 'GB flux test failed: ' + document.getElementById('f-flux').value);
-        console.assert(document.getElementById('f-cwt').value == '2338.76', 'GB cwt test failed: ' + document.getElementById('f-cwt').value);
-        console.assert(document.getElementById('f-nll').value == '3922.1', 'GB nll test failed: ' + document.getElementById('f-nll').value);
-        console.assert(document.getElementById('f-ref').value == 'GB-165-2026-M', 'GB ref test failed: ' + document.getElementById('f-ref').value);
-        console.assert(document.getElementById('f-cust').value == 'GeniusBOS Technology India Pvt Ltd', 'GB cust test failed: ' + document.getElementById('f-cust').value);
-        console.assert(document.getElementById('f-freq').value == '60', 'GB freq test failed: ' + document.getElementById('f-freq').value);
-        
-        var shilchar10kText = `Rating : 10000 KVA Material : : 1.7 Tesla
-Frame : 341 1755 699 :
-No. of Step : 11 Frequency : 50 Hz. : 9900.00 Watts
-B-Plate A-Plate C-Plate
-45 0 90 0 24 Ø - 2 Holes
-Q
-W 45 0
-245 255
-L L L
-Sr.No.
-L W Q ST.Thick in mm Wt in Kgs.
-B1 2085 330 160 85.86 403.68 A1 2415 330 171.72 876.75 C1 1728 330 171.72 553.17
-1230.9 2644.693 1681.86
-DRN BMS 16.06.26
-CHKD AHR 16.06.26
-+0, -0.4 Up to 150mm +0, -0.25 APPD BY GMM 16.06.26
-+0, -0.6 150-500mm +0, -0.30 SCALE NTS
-+0, -1.0 > 500mm +0, -0.50 00
-+0, -1.6 Rev. No.
-Note : Last 1 step filled only on LV side.
-Date & Sign
-CENTER PLATE OUTER PLATE YOKE PLATE
-CA-10000-1105
-Length Brief Description Width DRG. No. GAVASAD -391 430 DIST:BARODA
-315-1000mm 1000-2000mm Rev. No. 5557.5 2000-4000mm Up to 315mm C.R.G.O Flux Density Wt/Set in Kgs NLL (Max.) STEP CORE PARENT CODE : W ITEM CODE : J-DT071-20M0 Core Stack Type CL08224P1105 Tolerance Table`;
-
-        clearForm();
-        fillFromText(shilchar10kText);
-        
-        console.assert(document.getElementById('f-rating').value == '10000', 'Shilchar 10k rating test failed: ' + document.getElementById('f-rating').value);
-        console.assert(document.getElementById('f-flux').value == '1.7', 'Shilchar 10k flux test failed: ' + document.getElementById('f-flux').value);
-        console.assert(document.getElementById('f-cwt').value == '5557.5', 'Shilchar 10k cwt test failed: ' + document.getElementById('f-cwt').value);
-        console.assert(document.getElementById('f-nll').value == '9900', 'Shilchar 10k nll test failed: ' + document.getElementById('f-nll').value);
-        console.assert(document.getElementById('f-ref').value == 'CA-10000-1105', 'Shilchar 10k ref test failed: ' + document.getElementById('f-ref').value);
-        console.assert(document.getElementById('f-cust').value == 'SHILCHAR TECHNOLOGIES LIMITED', 'Shilchar 10k cust test failed: ' + document.getElementById('f-cust').value);
-        console.assert(document.getElementById('f-freq').value == '50', 'Shilchar 10k freq test failed: ' + document.getElementById('f-freq').value);
-
-        var shilchar5kText = `Rating : 5000 KVA Material : : 1.54 Tesla
-Frame : 329 1225 684 :
-No. of Step : 11 Frequency : 50 Hz. : 4950.00 Watts
-B-Plate A-Plate C-Plate
-45 0 90 0 24 Ø - 2 Holes
-Q
-W 45 0
-245 255
-L L L
-Sr.No.
-L W Q ST.Thick in mm Wt in Kgs.
-B1 1545 320 155 76.68 252.18 A1 1865 320 153.36 562.63 C1 1688 320 153.36 469.04
-833.13 1831.089 1538.89
-DRN BMS 05.06.26
-CHKD GMM 05.06.26
-+0, -0.4 Up to 150mm +0, -0.25 APPD BY GMM 05.06.26
-+0, -0.6 150-500mm +0, -0.30 SCALE NTS
-+0, -1.0 > 500mm +0, -0.50 00
-+0, -1.6 Rev. No.
-Note : Last 1 step filled only HV side
-Date & Sign
-CENTER PLATE OUTER PLATE YOKE PLATE
-CA-05000-1155
-Length Brief Description Width DRG. No. GAVASAD -391 430 DIST:BARODA
-315-1000mm 1000-2000mm Rev. No. 4203.11 2000-4000mm Up to 315mm C.R.G.O Flux Density Wt/Set in Kgs NLL (Max.) STEP CORE PARENT CODE : W ITEM CODE : S-DT226-10M0 Core Stack Type CL08224P1155 Tolerance Table`;
-
-        clearForm();
-        fillFromText(shilchar5kText);
-        
-        console.assert(document.getElementById('f-rating').value == '5000', 'Shilchar 5k rating test failed: ' + document.getElementById('f-rating').value);
-        console.assert(document.getElementById('f-flux').value == '1.54', 'Shilchar 5k flux test failed: ' + document.getElementById('f-flux').value);
-        console.assert(document.getElementById('f-cwt').value == '4203.11', 'Shilchar 5k cwt test failed: ' + document.getElementById('f-cwt').value);
-        console.assert(document.getElementById('f-nll').value == '4950', 'Shilchar 5k nll test failed: ' + document.getElementById('f-nll').value);
-        console.assert(document.getElementById('f-ref').value == 'CA-05000-1155', 'Shilchar 5k ref test failed: ' + document.getElementById('f-ref').value);
-        console.assert(document.getElementById('f-cust').value == 'SHILCHAR TECHNOLOGIES LIMITED', 'Shilchar 5k cust test failed: ' + document.getElementById('f-cust').value);
-        console.assert(document.getElementById('f-freq').value == '50', 'Shilchar 5k freq test failed: ' + document.getElementById('f-freq').value);
-
-        var tyreeText = `CORE CUTTING INSTRUCTION
-RECTANGULAR, 3-LIMB, 3-PHASE
-MODEL NO.: 4800M605
-SPECIFICATION: 0915-0003-0261
-REVISION: A
-MATERIAL GRADE/SPEC: H085-23
-TOTAL MASS: 4302 kg
-NET AREA (mm2) 86250.0
-VOLTS/TURN (50Hz) 30.79
-CORE LOSS (50Hz) (W) 3449
-TYREE`;
-        
-        clearForm();
-        fillFromText(tyreeText);
-        
-        console.assert(document.getElementById('f-rating').value == '4800', 'Tyree rating test failed: ' + document.getElementById('f-rating').value);
-        console.assert(document.getElementById('f-flux').value == '1.61', 'Tyree flux calculation test failed: ' + document.getElementById('f-flux').value);
-        console.assert(document.getElementById('f-cwt').value == '4302', 'Tyree cwt test failed: ' + document.getElementById('f-cwt').value);
-        console.assert(document.getElementById('f-nll').value == '3449', 'Tyree nll test failed: ' + document.getElementById('f-nll').value);
-        console.assert(document.getElementById('f-ref').value == '0915-0003-0261', 'Tyree ref test failed: ' + document.getElementById('f-ref').value);
-        console.assert(document.getElementById('f-cust').value == 'TYREE', 'Tyree cust test failed: ' + document.getElementById('f-cust').value);
-        console.assert(document.getElementById('f-freq').value == '50', 'Tyree freq test failed: ' + document.getElementById('f-freq').value);
-        console.assert(document.getElementById('f-vturn').value == '30.79', 'Tyree vturn test failed: ' + document.getElementById('f-vturn').value);
-        console.assert(document.getElementById('f-area').value == '86250', 'Tyree area test failed: ' + document.getElementById('f-area').value);
-        console.assert(document.getElementById('f-area-unit').value == 'mm2', 'Tyree area unit test failed: ' + document.getElementById('f-area-unit').value);
-
-        console.log('Parser tests complete.');
-        alert('All unit tests passed successfully!');
-        console.groupEnd();
-      } catch (e) {
-        console.error('Parser self-test error:', e);
-        alert('Unit tests failed! Check console.');
-      }
-    }
 
     // Vendor certificates are served only to logged-in users: GET /api/cert/<name> with the auth token.
     var certBlobUrl = null;
@@ -6219,19 +4546,21 @@ TYREE`;
       }).then(function (buf) {
         if (certBlobUrl) URL.revokeObjectURL(certBlobUrl);
         certBlobUrl = URL.createObjectURL(new Blob([buf], { type: 'application/pdf' }));
-        if (typeof pdfjsLib === 'undefined') {
-          certMessage(container, 'PDF engine not loaded.', certBlobUrl);
-          return;
-        }
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        return pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise.then(function (pdf) {
-          container.innerHTML = '';
-          for (var pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-            renderPDFPage(pdf, pageNum, container);
+        return waitForPdfLib(15000).then(function (loaded) {
+          if (!loaded) {
+            certMessage(container, 'PDF engine not loaded.', certBlobUrl);
+            return;
           }
-        }).catch(function (err) {
-          console.error('PDF.js render failed:', err);
-          certMessage(container, 'Cannot render PDF inside app.', certBlobUrl);
+          pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_WORKER_SRC;
+          return pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise.then(function (pdf) {
+            container.innerHTML = '';
+            for (var pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+              renderPDFPage(pdf, pageNum, container);
+            }
+          }).catch(function (err) {
+            console.error('PDF.js render failed:', err);
+            certMessage(container, 'Cannot render PDF inside app.', certBlobUrl);
+          });
         });
       }).catch(function (err) {
         certMessage(container, err.message === 'login'
