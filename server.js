@@ -658,7 +658,10 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && rawPath === '/api/admin/users') {
     const user = getAuthUser(req);
     if (!user || user.role !== 'admin') return sendJson(res, 403, { error: 'Admin access required' });
-    const users = db.prepare('SELECT id, name, email, business_unit, department, role, is_active, login_count, last_login_at, created_at FROM users ORDER BY id ASC').all();
+    // run_count: grade calculations saved by the user (older rows without user_id are matched by email)
+    const users = db.prepare(`SELECT u.id, u.name, u.email, u.business_unit, u.department, u.role, u.is_active, u.login_count, u.last_login_at, u.created_at,
+      (SELECT COUNT(*) FROM calculations c WHERE c.user_id = u.id OR (c.user_id IS NULL AND lower(c.user_email) = lower(u.email))) AS run_count
+      FROM users u ORDER BY u.id ASC`).all();
     const totalCalcs = db.prepare('SELECT COUNT(*) AS cnt FROM calculations').get().cnt;
     const totalLogins = db.prepare('SELECT COUNT(*) AS cnt FROM login_logs').get().cnt;
     return sendJson(res, 200, { users, stats: { totalUsers: users.length, activeUsers: users.filter(u => u.is_active).length, totalLogins, totalCalcs } });

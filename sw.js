@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kryfs-grade-calc-v115';
+const CACHE_NAME = 'kryfs-grade-calc-v116';
 const ASSETS = [
   './',
   './index.html',

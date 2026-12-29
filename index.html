@@ -1857,7 +1857,7 @@
                 <th>BUSINESS UNIT</th>
                 <th>DEPARTMENT</th>
                 <th>LICENSE</th>
-                <th>LOGINS</th>
+                <th title="Grade calculations saved by the user">RUNS</th>
                 <th>LAST LOGIN</th>
                 <th>ACTION</th>
               </tr>
@@ -4276,7 +4276,7 @@
                 '<td>' + escapeHtml(u.business_unit || '—') + '</td>' +
                 '<td>' + escapeHtml(u.department || '—') + '</td>' +
                 '<td><span style="background:' + licBg + ';color:' + licColor + ';padding:3px 9px;border-radius:6px;font-size:11px;font-weight:700;">' + licLabel + '</span></td>' +
-                '<td>' + u.login_count + '</td>' +
+                '<td title="Logins: ' + (Number(u.login_count) || 0) + '" style="font-weight:700;">' + (Number(u.run_count) || 0) + '</td>' +
                 '<td style="font-size:11.5px;color:var(--muted);">' + escapeHtml(lastLogin) + '</td>' +
                 '<td style="display:flex;gap:6px;">' +
                   '<button class="btn btn-secondary" style="padding:4px 10px;font-size:11px;" onclick="adminEditUser(' + u.id + ')">&#9998; Edit</button>' +
