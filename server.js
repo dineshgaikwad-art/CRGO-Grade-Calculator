@@ -185,17 +185,35 @@ const BF_POINTS = [
   { wt: 20000, bf: 1.08 }
 ];
 
-function getBF(coreWt) {
-  if (coreWt <= BF_POINTS[0].wt) return BF_POINTS[0].bf;
-  if (coreWt >= BF_POINTS[BF_POINTS.length - 1].wt) return BF_POINTS[BF_POINTS.length - 1].bf;
-  for (let i = 0; i < BF_POINTS.length - 1; i++) {
-    const lo = BF_POINTS[i], hi = BF_POINTS[i + 1];
+// Customer actual average BF from measured NLL feedback; no data above 15,000 kg.
+const BF_CUST_POINTS = [
+  { wt: 200, bf: 1.27 },
+  { wt: 500, bf: 1.2533 },
+  { wt: 1000, bf: 1.2215 },
+  { wt: 2000, bf: 1.1942 },
+  { wt: 5000, bf: 1.1656 },
+  { wt: 15000, bf: 1.1160 }
+];
+
+function interpBF(points, coreWt) {
+  if (coreWt <= points[0].wt) return points[0].bf;
+  if (coreWt >= points[points.length - 1].wt) return points[points.length - 1].bf;
+  for (let i = 0; i < points.length - 1; i++) {
+    const lo = points[i], hi = points[i + 1];
     if (coreWt >= lo.wt && coreWt <= hi.wt) {
       const t = (coreWt - lo.wt) / (hi.wt - lo.wt);
       return lo.bf + t * (hi.bf - lo.bf);
     }
   }
-  return BF_POINTS[BF_POINTS.length - 1].bf;
+  return points[points.length - 1].bf;
+}
+
+// Same rule as the page: the highest of Standard and Customer actual BF.
+// A 5-limb core raises the standard BF by ×1.10.
+function getBF(coreWt, limbs) {
+  const std = interpBF(BF_POINTS, coreWt) * (limbs === 5 ? 1.10 : 1);
+  const cust = coreWt > BF_CUST_POINTS[BF_CUST_POINTS.length - 1].wt ? null : interpBF(BF_CUST_POINTS, coreWt);
+  return cust !== null && cust > std ? cust : std;
 }
 
 function getGrade(wkg) {
@@ -207,8 +225,8 @@ function getGrade(wkg) {
   return null;
 }
 
-function computeGrade(coreWt, nll, flux, freq) {
-  const bf = getBF(coreWt);
+function computeGrade(coreWt, nll, flux, freq, limbs) {
+  const bf = getBF(coreWt, limbs);
   const wkgFD = nll / (coreWt * bf);
   const wkgFDConverted = freq === 60 ? wkgFD / 1.32 : wkgFD;
   let wkg17 = wkgFDConverted;
@@ -240,7 +258,8 @@ function buildCalculation(b) {
   const rating = optional(b.rating, -1e9, 1e9);
   const vturn = optional(b.vturn, -1e9, 1e9);
   const area = optional(b.area, -1e12, 1e12);
-  const result = computeGrade(coreWt, nll, flux, freq);
+  const limbs = Number(b.limbs) === 5 ? 5 : 3;
+  const result = computeGrade(coreWt, nll, flux, freq, limbs);
   return {
     row: {
       refNo: cleanText(b.refNo, 80) || null,
@@ -254,6 +273,7 @@ function buildCalculation(b) {
       rating, vturn, area,
       areaUnit: area !== null && AREA_UNITS.includes(b.areaUnit) ? b.areaUnit : null,
       isFluxCalculated: b.isFluxCalculated ? 1 : 0,
+      limbs,
       fileName: cleanText(b.fileName, 200) || null
     }
   };
@@ -526,6 +546,7 @@ if (!calcCols.includes('area_unit')) db.exec("ALTER TABLE calculations ADD COLUM
 if (!calcCols.includes('is_flux_calculated')) db.exec("ALTER TABLE calculations ADD COLUMN is_flux_calculated INTEGER DEFAULT 0");
 if (!calcCols.includes('file_name')) db.exec("ALTER TABLE calculations ADD COLUMN file_name TEXT");
 if (!calcCols.includes('ts')) db.exec("ALTER TABLE calculations ADD COLUMN ts TEXT");
+if (!calcCols.includes('limbs')) db.exec("ALTER TABLE calculations ADD COLUMN limbs INTEGER DEFAULT 3");
 if (!calcCols.includes('flux')) db.exec("ALTER TABLE calculations ADD COLUMN flux TEXT");
 
 function audit(req, actor, action, target, details) {
@@ -793,11 +814,11 @@ const server = http.createServer(async (req, res) => {
       if (b.isEdit && user.role === 'admin' && cleanTs(b.ts)) {
         const upd = db.prepare(`
           UPDATE calculations
-          SET ref_no=?, cust_name=?, grade=?, wkg=?, bf=?, core_wt=?, nll=?, freq=?, flux=?, rating=?, vturn=?, area=?, area_unit=?, is_flux_calculated=?, file_name=?
+          SET ref_no=?, cust_name=?, grade=?, wkg=?, bf=?, core_wt=?, nll=?, freq=?, flux=?, rating=?, vturn=?, area=?, area_unit=?, is_flux_calculated=?, file_name=?, limbs=?
           WHERE ts=?
         `).run(
           c.refNo, c.custName, c.grade, c.wkg, c.bf, c.coreWt, c.nll, c.freq, c.flux,
-          c.rating, c.vturn, c.area, c.areaUnit, c.isFluxCalculated, c.fileName, ts
+          c.rating, c.vturn, c.area, c.areaUnit, c.isFluxCalculated, c.fileName, c.limbs, ts
         );
         if (upd.changes > 0) {
           audit(req, user, 'calculation_edit', ts, `${c.refNo || ''} ${c.grade}`);
@@ -805,12 +826,12 @@ const server = http.createServer(async (req, res) => {
         }
       }
       db.prepare(`
-        INSERT INTO calculations (user_id, user_email, user_name, ref_no, cust_name, grade, wkg, bf, core_wt, nll, freq, flux, rating, vturn, area, area_unit, is_flux_calculated, file_name, ts, device_info, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO calculations (user_id, user_email, user_name, ref_no, cust_name, grade, wkg, bf, core_wt, nll, freq, flux, rating, vturn, area, area_unit, is_flux_calculated, file_name, limbs, ts, device_info, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         user.id, user.email, user.name,
         c.refNo, c.custName, c.grade, c.wkg, c.bf, c.coreWt, c.nll, c.freq, c.flux,
-        c.rating, c.vturn, c.area, c.areaUnit, c.isFluxCalculated, c.fileName, ts,
+        c.rating, c.vturn, c.area, c.areaUnit, c.isFluxCalculated, c.fileName, c.limbs, ts,
         cleanText(b.deviceInfo || req.headers['user-agent'] || '', 200),
         now
       );

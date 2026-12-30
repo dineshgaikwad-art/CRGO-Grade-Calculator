@@ -704,6 +704,79 @@
       font-weight: 800;
     }
 
+    /* ── Add-on sections: light style (white cards, navy text) ── */
+    .v82-card { --ink: #0f2747; --ink2: #4a5d78; --line: #e3e9f1; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
+      box-shadow: 0 1px 2px rgba(16,40,80,.06), 0 6px 20px rgba(16,40,80,.06); padding: 18px; margin-bottom: 24px; }
+    .v82-card .sec-hdr { margin-bottom: 12px; }
+    .v82-card .sec-hdr h2 { font-size: 13px !important; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink2); font-weight: 700; }
+    .v82-card table { background: #fff; border-collapse: collapse; width: 100%; }
+    .v82-card thead tr { background: #f6f9fc; }
+    .v82-card th { background: #f6f9fc; color: var(--ink2); font-size: 11.5px; letter-spacing: .7px; border-bottom: 1px solid var(--line); }
+    .v82-card td { color: var(--ink); border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+    .v82-card td.num, .v82-card th.num { text-align: right; }
+    .v82-card td b { color: var(--ink); }
+    .ref-note { font-size: 12.5px; color: #4a5d78; margin-top: 10px; line-height: 1.5; }
+    .ref-note b { color: #0f2747; }
+    .ref-scroll { max-height: 420px; overflow: auto; border-radius: 12px; border: 1px solid #e3e9f1; background: #fff; }
+    .ref-scroll thead th { position: sticky; top: 0; z-index: 1; }
+    .ref-filter { width: 100%; max-width: 280px; margin-bottom: 10px; padding: 8px 12px; border-radius: 10px; border: 1px solid #cfd9e6; background: #fff; color: #0f2747; font-size: 13px; }
+    .ref-avg-row td { background: #fff6e8; }
+    .ref-grid2 { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 20px; }
+    @media (max-width: 900px) { .ref-grid2 { grid-template-columns: minmax(0, 1fr); } }
+    .ref-grid2 > *, .v82-card { min-width: 0; }
+    .v82-card .tbl-compact th, .v82-card .tbl-compact td { padding: 8px 8px; white-space: nowrap; }
+    .ref-scroll { scrollbar-color: #cfd9e6 #f6f9fc; }
+    .ref-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+    .ref-scroll::-webkit-scrollbar-track { background: #f6f9fc; }
+    .ref-scroll::-webkit-scrollbar-thumb { background: #cfd9e6; border-radius: 4px; }
+
+    /* Building factor breakdown (result) */
+    .bf-breakdown { margin-top: 16px; text-align: left; background: #fff; border: 1px solid #e3e9f1; border-radius: 14px; padding: 14px; }
+    .bf-breakdown-title { font-size: 13px; font-weight: 700; color: #4a5d78; text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 10px; }
+    .bf-breakdown-title b { color: #0f2747; }
+    .bf-box-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .bf-box { flex: 1; min-width: 140px; background: #fff; border: 1px solid #e3e9f1; border-radius: 12px; padding: 10px 12px; }
+    .bf-box.used { border: 2px solid #14a36b; background: #effbf5; }
+    .bf-box-lbl { font-size: 11px; color: #4a5d78; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; }
+    .bf-box-val { font-size: 20px; font-weight: 800; color: #0f2747; margin-top: 2px; }
+    .bf-box-tag { font-size: 11px; font-weight: 800; color: #14a36b; margin-top: 3px; text-transform: uppercase; }
+    .bf-box-note { font-size: 11px; color: #8a9ab0; margin-top: 3px; }
+
+    /* Dashboard history charts */
+    .hchart-sub { font-size: 12.5px; color: #4a5d78; margin: -4px 0 14px; }
+    .gdist { display: flex; align-items: flex-end; gap: 4px; height: 205px; padding: 30px 4px 0; border-bottom: 1px solid #e3e9f1; }
+    .gdist-col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+    .gdist-enq { font-size: 11px; font-weight: 700; color: #f28c1c; margin-bottom: 1px; white-space: nowrap; }
+    .gdist-mt { font-size: 10px; color: #4a5d78; margin-bottom: 3px; white-space: nowrap; }
+    .gdist-bar { width: 86%; border-radius: 6px 6px 0 0; min-height: 2px; }
+    .gdist-lbls { display: flex; gap: 4px; padding: 6px 4px 0; }
+    .gdist-lbls div { flex: 1 1 0; min-width: 0; text-align: center; font-size: 10px; font-weight: 700; color: #4a5d78; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cqty { max-height: 440px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; }
+    .cqty-row { display: grid; grid-template-columns: minmax(110px, 220px) 1fr 80px; align-items: center; gap: 10px; }
+    .cqty-name { font-size: 12px; font-weight: 600; color: #0f2747; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cqty-track { background: #eef4fa; border-radius: 6px; height: 16px; }
+    .cqty-bar { height: 100%; border-radius: 6px; min-width: 2px; }
+    .cqty-val { font-size: 12px; font-weight: 700; color: #13a8d4; text-align: right; white-space: nowrap; }
+    .hchart-empty { color: #8a9ab0; font-size: 13px; padding: 30px 0; text-align: center; }
+    @media (max-width: 600px) {
+      .v82-card { padding: 14px 12px; }
+      .v82-card th, .v82-card td, .v82-card .tbl-compact th, .v82-card .tbl-compact td { padding: 7px 5px; font-size: 11.5px; }
+      .v82-card th, .v82-card .tbl-compact th { white-space: normal; font-size: 10px; letter-spacing: .3px; }
+      .v82-card .tbl-compact td:first-child { white-space: normal; }
+      .cqty-row { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; }
+      .cqty-name { grid-row: 1; grid-column: 1; }
+      .cqty-val { grid-row: 1; grid-column: 2; }
+      .cqty-track { grid-row: 2; grid-column: 1 / -1; height: 12px; }
+      .cqty { gap: 10px; }
+      .gdist { gap: 3px; height: 260px; }
+      .gdist-enq { font-size: 9px; }
+      .gdist-mt { font-size: 8px; }
+      .gdist-lbls { gap: 3px; }
+      .gdist-lbls div { font-size: 8px; writing-mode: vertical-rl; transform: rotate(180deg); height: 58px; text-overflow: clip; }
+      .v82-card .ref-loss th, .v82-card .ref-loss td { padding: 6px 3px; font-size: 10.5px; }
+      .v82-card .ref-loss th { font-size: 9px; }
+    }
+
     .history-table-wrap {
       overflow-x: auto;
       border-radius: 14px;
@@ -1070,10 +1143,52 @@
       letter-spacing: 0.5px;
     }
     #splash-screen .splash-subtitle {
-      font-size: 11px;
-      color: #2563eb; /* Dark Blue */
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 2px;
+    }
+    #splash-screen .ss-line {
+      width: 42px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, #d4a73a);
+    }
+    #splash-screen .ss-line.r { background: linear-gradient(90deg, #d4a73a, transparent); }
+    #splash-screen .ss-text {
+      font-size: 10.5px;
       font-weight: 700;
-      letter-spacing: 0.5px;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+      background: linear-gradient(100deg, #b8862b 0%, #f6dc8e 30%, #fff6d6 45%, #e6b94f 60%, #b8862b 100%);
+      background-size: 220% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: ssShine 2.6s ease-in-out infinite;
+    }
+    #splash-screen .ss-dot { color: #d4a73a; -webkit-text-fill-color: #d4a73a; margin: 0 6px; font-size: 7px; vertical-align: 2px; }
+    #splash-screen .ss-ver {
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #f6dc8e;
+      border: 1px solid rgba(212, 167, 58, 0.55);
+      background: rgba(212, 167, 58, 0.08);
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+    @keyframes ssShine {
+      0% { background-position: 100% 0; }
+      100% { background-position: -120% 0; }
+    }
+    @media (max-width: 560px) {
+      #splash-screen .splash-subtitle { flex-direction: column; gap: 8px; }
+      #splash-screen .ss-line { display: none; }
+      #splash-screen .ss-text { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; letter-spacing: 1.8px; text-align: center; }
+      #splash-screen .ss-dot { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #splash-screen .ss-text { animation: none; background-position: 30% 0; }
     }
     /* Lock Screen Styles */
     #lock-screen {
@@ -1173,7 +1288,7 @@
   <div id="splash-screen">
     <img src="logo.png" alt="KRYFS Logo" />
     <div class="splash-title">CRGO Grade Calculator</div>
-    <div class="splash-subtitle">Shekhar's Logic &middot; Developed by Dinesh Gaikwad &middot; v2.0</div>
+    <div class="splash-subtitle"><span class="ss-line"></span><span class="ss-text"><span>Shekhar's Logic</span><span class="ss-dot">&#9670;</span><span>Developed by Dinesh Gaikwad</span></span><span class="ss-ver">v2.0</span><span class="ss-line r"></span></div>
   </div>
 
   <!-- Login / Authentication Overlay -->
@@ -1286,77 +1401,12 @@
           <div class="lbl" id="install-lbl">Add to Home Screen / APK</div>
         </div>
       </div>
-      <!-- Localhost banner: JS controls display -->
-      <div id="localhost-banner"
-        style="display:none;background:rgba(6,214,160,0.08);border:1px solid rgba(6,214,160,0.3);border-radius:14px;padding:14px 20px;margin-bottom:18px;align-items:center;gap:14px;flex-wrap:wrap">
-        <span style="font-size:22px">&#127760;</span>
-        <div style="flex:1">
-          <div style="font-size:13px;font-weight:800;color:var(--green)">Running on Localhost</div>
-          <div style="font-size:12px;color:var(--muted);margin-top:2px">Share this URL on your local network:</div>
-          <div id="local-url" style="font-size:14px;font-weight:700;color:var(--gold);margin-top:4px">
-            http://localhost:8999/</div>
+      <div class="v82-card">
+        <div class="sec-hdr">
+          <h2 style="font-size:16px">Grade Distribution (History)</h2>
         </div>
-        <button class="btn btn-secondary" style="font-size:12px;padding:8px 14px" onclick="copyURL()">&#128203; Copy
-          URL</button>
-      </div>
-      <!-- Dashboard Bottom Grid: Grade Bands (Left) + LMTC Panel (Right) -->
-      <div class="dash-bottom-grid">
-        <div class="grade-bands-col">
-          <div class="grade-bands" style="margin-bottom: 0; height: 100%; box-sizing: border-box;">
-            <h3>CRGO Grade Bands &mdash; w/kg @ 1.7T &middot; 50 Hz</h3>
-            <div id="band-container"></div>
-          </div>
-        </div>
-        
-        <div class="lmtc-col">
-          <div class="grade-bands" style="margin-bottom: 0; height: 100%; box-sizing: border-box;">
-            <h3>MTC Certificates</h3>
-            <div class="lmtc-list" style="margin-top:15px; display:flex; flex-direction:column; gap:12px;">
-              
-              <!-- NLMK -->
-              <div class="lmtc-item" onclick="openCert('nlmk_cert.pdf')">
-                <div class="lmtc-party-logo" style="background:transparent; border-radius:0; width:52px; height:26px; overflow:visible;">
-                  <svg viewBox="0 0 160 80" width="52" height="26">
-                    <ellipse cx="80" cy="40" rx="74" ry="34" fill="none" stroke="#0054a6" stroke-width="4"/>
-                    <ellipse cx="80" cy="40" rx="68" ry="28" fill="none" stroke="#0054a6" stroke-width="1.5"/>
-                    <text x="80" y="50" font-family="'Impact', 'Arial Black', sans-serif" font-size="34" font-weight="900" fill="#0054a6" text-anchor="middle" font-style="italic">NLMK</text>
-                  </svg>
-                </div>
-                <div style="flex:1; margin-left:8px;">
-                  <div class="lmtc-party-name">NLMK GO CURVES</div>
-                  <div class="lmtc-party-desc">Russia &bull; Core Loss Curves</div>
-                </div>
-                <button class="btn btn-secondary lmtc-btn">&#128065; View</button>
-              </div>
-
-              <!-- Baosteel -->
-              <div class="lmtc-item" onclick="openCert('baosteel_cert.pdf')">
-                <div class="lmtc-party-logo" style="background:transparent; border-radius:50%; width:36px; height:36px; overflow:hidden;">
-                  <svg viewBox="0 0 100 100" width="36" height="36">
-                    <circle cx="50" cy="50" r="45" fill="none" stroke="#0054a6" stroke-width="7"/>
-                    <path d="M36 28 L36 72 M36 28 C48 28 58 35 58 45 C58 53 50 58 36 58 M36 46 C52 46 62 52 62 62 C62 72 50 72 36 72 M58 58 L76 58 M72 52 L72 64" fill="none" stroke="#0054a6" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
-                  </svg>
-                </div>
-                <div style="flex:1;">
-                  <div class="lmtc-party-name">BAOSTEEL Group</div>
-                  <div class="lmtc-party-desc">China &bull; Mill Test Certificate</div>
-                </div>
-                <button class="btn btn-secondary lmtc-btn">&#128065; View</button>
-              </div>
-
-              <!-- JFE Steel -->
-              <div class="lmtc-item" onclick="openCert('jfe_cert.pdf')">
-                <div class="lmtc-party-logo" style="background:#003a70; color:#00b4d8; font-size:12px; font-weight:900; border-radius:8px;">JFE</div>
-                <div style="flex:1;">
-                  <div class="lmtc-party-name">JFE STEEL Corporation</div>
-                  <div class="lmtc-party-desc">Japan &bull; Core Loss Curves</div>
-                </div>
-                <button class="btn btn-secondary lmtc-btn">&#128065; View</button>
-              </div>
-
-            </div>
-          </div>
-        </div>
+        <p class="hchart-sub">Bars = qty enquired (MT) &middot; number on each bar = enquiries (count)</p>
+        <div id="dash-grade-dist"></div>
       </div>
       <!-- Dashboard Result Card: shown after every calculation -->
       <div id="dash-result-card"
@@ -1394,11 +1444,12 @@
           </div>
         </div>
       </div>
-      <div class="form-card" id="last-result-preview" style="display:none !important">
+      <div class="v82-card">
         <div class="sec-hdr">
-          <h2>Last Calculation</h2>
+          <h2 style="font-size:16px">Qty Enquired by Customer (MT) &mdash; History</h2>
         </div>
-        <div id="last-result-body"></div>
+        <p class="hchart-sub">Total core weight enquired per customer, from History</p>
+        <div id="dash-cust-qty"></div>
       </div>
     </div>
 
@@ -1411,7 +1462,7 @@
       <div class="formula-box">
         <h4>&#128300; Logic Formula: Sushant Shekhar &mdash; Design &amp; Programmed by Dinesh Gaikwad</h4>
         <div class="formula-text" style="display:none;">w/kg @ 1.7T = NLL (Watts) &divide; (Core Weight (kg) &times; BF)</div>
-        <div class="formula-note">BF = Building Factor (interpolated from KRYFS table) &middot; Frequency = 50 Hz
+        <div class="formula-note">BF = Building Factor (highest of Standard / Customer actual, by core weight) &middot; Frequency = 50 Hz
           &middot; Material = CRGO</div>
       </div>
       <div id="import-notice" class="import-notice" role="status" aria-live="polite"></div>
@@ -1463,10 +1514,18 @@
             <span class="hint" id="area-hint">Net core sectional area</span>
           </div>
           <div class="form-group">
+            <label>Core Construction</label>
+            <select id="f-limbs" onchange="updateBFPreview()">
+              <option value="3">3-limb (standard)</option>
+              <option value="5">5-limb</option>
+            </select>
+            <span class="hint" id="limbs-hint">5-limb: standard BF &times; 1.10 (interpolated by core weight)</span>
+          </div>
+          <div class="form-group">
             <label>Building Factor (BF) &mdash; Auto</label>
             <input id="f-bf" readonly placeholder="Auto-calculated from core weight"
               style="color:var(--gold);font-weight:700" />
-            <span class="hint">Auto-interpolated per KRYFS BF table</span>
+            <span class="hint" id="bf-hint">Highest of Standard / Customer actual BF (by core weight)</span>
           </div>
           <div class="form-group">
             <label>Job / Tag Reference</label>
@@ -1544,46 +1603,55 @@
           <div class="sec-hdr">
             <h2 style="font-size:16px">Building Factor (BF) Table</h2>
           </div>
-          <table>
+          <div style="overflow-x:auto"><table>
             <thead>
               <tr>
                 <th>Core Weight</th>
-                <th>BF</th>
+                <th style="text-align:right;white-space:normal">Standard BF</th>
+                <th style="text-align:right;white-space:normal">Customer Actual Avg BF</th>
               </tr>
             </thead>
             <tbody>
               <tr>
                 <td style="color:var(--muted)">&le; 200 kg</td>
-                <td style="color:var(--gold);font-weight:700">1.30</td>
+                <td style="color:var(--gold);font-weight:700;text-align:right">1.30</td>
+                <td style="color:#fff;text-align:right">1.2700</td>
               </tr>
               <tr>
                 <td style="color:var(--muted)">500 kg</td>
-                <td style="color:var(--gold);font-weight:700">1.28</td>
+                <td style="color:var(--gold);font-weight:700;text-align:right">1.28</td>
+                <td style="color:#fff;text-align:right">1.2533</td>
               </tr>
               <tr>
                 <td style="color:var(--muted)">1,000 kg</td>
-                <td style="color:var(--gold);font-weight:700">1.25</td>
+                <td style="color:var(--gold);font-weight:700;text-align:right">1.25</td>
+                <td style="color:#fff;text-align:right">1.2215</td>
               </tr>
               <tr>
                 <td style="color:var(--muted)">2,000 kg</td>
-                <td style="color:var(--gold);font-weight:700">1.20</td>
+                <td style="color:var(--gold);font-weight:700;text-align:right">1.20</td>
+                <td style="color:#fff;text-align:right">1.1942</td>
               </tr>
               <tr>
                 <td style="color:var(--muted)">5,000 kg</td>
-                <td style="color:var(--gold);font-weight:700">1.15</td>
+                <td style="color:var(--gold);font-weight:700;text-align:right">1.15</td>
+                <td style="color:#fff;text-align:right">1.1656</td>
               </tr>
               <tr>
                 <td style="color:var(--muted)">15,000 kg</td>
-                <td style="color:var(--gold);font-weight:700">1.10</td>
+                <td style="color:var(--gold);font-weight:700;text-align:right">1.10</td>
+                <td style="color:#fff;text-align:right">1.1160</td>
               </tr>
               <tr>
                 <td style="color:var(--muted)">&ge; 20,000 kg</td>
-                <td style="color:var(--gold);font-weight:700">1.08</td>
+                <td style="color:var(--gold);font-weight:700;text-align:right">1.08</td>
+                <td style="color:#fff;text-align:right"><span style="color:var(--muted)">no data</span></td>
               </tr>
             </tbody>
-          </table>
-          <p style="font-size:12px;color:var(--muted);margin-top:12px">Linear interpolation applied between reference
-            points.</p>
+          </table></div>
+          <p style="font-size:12px;color:var(--muted);margin-top:12px">Customer actual average from measured NLL feedback
+            (Esennar, Al-Jizzi, U2 &mdash; about 390 jobs). Linear interpolation between points. The highest of Standard /
+            Customer actual BF is used.</p>
         </div>
         <div class="form-card">
           <div class="sec-hdr">
@@ -1593,10 +1661,98 @@
             <thead>
               <tr>
                 <th>Grade</th>
-                <th>w/kg @ 1.7T Range</th>
+                <th style="text-align:right">w/kg @ 1.7T Range</th>
               </tr>
             </thead>
             <tbody id="ref-grade-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="ref-grid2">
+        <div class="v82-card">
+          <div class="sec-hdr">
+            <h2 style="font-size:16px">Customer Feedback &mdash; Design vs Actual BF</h2>
+          </div>
+          <div class="ref-scroll" style="max-height:none">
+            <table class="tbl-compact">
+              <thead>
+                <tr>
+                  <th>Core Weight</th>
+                  <th class="num">Esennar Actual</th>
+                  <th class="num">Al-Jizzi Actual</th>
+                  <th class="num">U2 Actual</th>
+                  <th class="num">Avg</th>
+                </tr>
+              </thead>
+              <tbody id="ref-custbf-table"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="v82-card">
+          <div class="sec-hdr">
+            <h2 style="font-size:16px">Geometry Building Factor</h2>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>Joint Type</th>
+                <th class="num">k</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Multi step-lap</td><td class="num">0.35</td></tr>
+              <tr><td>Normal mitred</td><td class="num">0.80</td></tr>
+            </tbody>
+          </table>
+          <p class="ref-note"><b>Building factor</b> = 1 + K &times; (Joint area &divide; Average core C/S area).</p>
+          <p class="ref-note" style="margin-top:4px"><b>Average core C/S area</b> = (Total side limb C/S area + Total mid limb
+            C/S area + Total yoke C/S area) &divide; (No. of side limbs + No. of mid limbs + No. of yokes).</p>
+          <p class="ref-note" style="margin-top:4px">Checked against customer design BF: 4992 kg core &rarr; 1.147 vs 1.145;
+            3017 kg &rarr; 1.171 vs 1.186.</p>
+        </div>
+      </div>
+
+      <div class="v82-card">
+        <div class="sec-hdr">
+          <h2 style="font-size:16px">Mill Core Loss Data &mdash; W/kg at 50 Hz</h2>
+        </div>
+        <input type="search" id="ref-loss-filter" class="ref-filter" placeholder="Filter grade or mill…" oninput="renderRefLossTable()" />
+        <div class="ref-scroll">
+          <table class="ref-loss">
+            <thead>
+              <tr>
+                <th>Mill</th>
+                <th>Grade</th>
+                <th class="num">Thk mm</th>
+                <th class="num">1.10 T</th>
+                <th class="num">1.30 T</th>
+                <th class="num">1.50 T</th>
+                <th class="num">1.70 T</th>
+                <th class="num">1.80 T</th>
+              </tr>
+            </thead>
+            <tbody id="ref-loss-table"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="v82-card">
+        <div class="sec-hdr">
+          <h2 style="font-size:16px">Power Ratio Analysis &mdash; Exponent n per Induction Step</h2>
+        </div>
+        <div class="ref-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Grade</th>
+                <th class="num">1.10&rarr;1.30 T</th>
+                <th class="num">1.30&rarr;1.50 T</th>
+                <th class="num">1.50&rarr;1.70 T</th>
+                <th class="num">1.70&rarr;1.80 T</th>
+              </tr>
+            </thead>
+            <tbody id="ref-n-table"></tbody>
           </table>
         </div>
       </div>
@@ -1654,6 +1810,65 @@
                   <span style="font-size:13px; font-weight:700; color:#e63946;">30CG130 (Regular CRGO)</span>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Grade Bands (Left) + MTC Certificates (Right), moved here from the Dashboard -->
+      <div class="dash-bottom-grid">
+        <div class="grade-bands-col">
+          <div class="grade-bands" style="margin-bottom: 0; height: 100%; box-sizing: border-box;">
+            <h3>CRGO Grade Bands &mdash; w/kg @ 1.7T &middot; 50 Hz</h3>
+            <div id="band-container"></div>
+          </div>
+        </div>
+        
+        <div class="lmtc-col">
+          <div class="grade-bands" style="margin-bottom: 0; height: 100%; box-sizing: border-box;">
+            <h3>MTC Certificates</h3>
+            <div class="lmtc-list" style="margin-top:15px; display:flex; flex-direction:column; gap:12px;">
+              
+              <!-- NLMK -->
+              <div class="lmtc-item" onclick="openCert('nlmk_cert.pdf')">
+                <div class="lmtc-party-logo" style="background:transparent; border-radius:0; width:52px; height:26px; overflow:visible;">
+                  <svg viewBox="0 0 160 80" width="52" height="26">
+                    <ellipse cx="80" cy="40" rx="74" ry="34" fill="none" stroke="#0054a6" stroke-width="4"/>
+                    <ellipse cx="80" cy="40" rx="68" ry="28" fill="none" stroke="#0054a6" stroke-width="1.5"/>
+                    <text x="80" y="50" font-family="'Impact', 'Arial Black', sans-serif" font-size="34" font-weight="900" fill="#0054a6" text-anchor="middle" font-style="italic">NLMK</text>
+                  </svg>
+                </div>
+                <div style="flex:1; margin-left:8px;">
+                  <div class="lmtc-party-name">NLMK GO CURVES</div>
+                  <div class="lmtc-party-desc">Russia &bull; Core Loss Curves</div>
+                </div>
+                <button class="btn btn-secondary lmtc-btn">&#128065; View</button>
+              </div>
+
+              <!-- Baosteel -->
+              <div class="lmtc-item" onclick="openCert('baosteel_cert.pdf')">
+                <div class="lmtc-party-logo" style="background:transparent; border-radius:50%; width:36px; height:36px; overflow:hidden;">
+                  <svg viewBox="0 0 100 100" width="36" height="36">
+                    <circle cx="50" cy="50" r="45" fill="none" stroke="#0054a6" stroke-width="7"/>
+                    <path d="M36 28 L36 72 M36 28 C48 28 58 35 58 45 C58 53 50 58 36 58 M36 46 C52 46 62 52 62 62 C62 72 50 72 36 72 M58 58 L76 58 M72 52 L72 64" fill="none" stroke="#0054a6" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </div>
+                <div style="flex:1;">
+                  <div class="lmtc-party-name">BAOSTEEL Group</div>
+                  <div class="lmtc-party-desc">China &bull; Mill Test Certificate</div>
+                </div>
+                <button class="btn btn-secondary lmtc-btn">&#128065; View</button>
+              </div>
+
+              <!-- JFE Steel -->
+              <div class="lmtc-item" onclick="openCert('jfe_cert.pdf')">
+                <div class="lmtc-party-logo" style="background:#003a70; color:#00b4d8; font-size:12px; font-weight:900; border-radius:8px;">JFE</div>
+                <div style="flex:1;">
+                  <div class="lmtc-party-name">JFE STEEL Corporation</div>
+                  <div class="lmtc-party-desc">Japan &bull; Core Loss Curves</div>
+                </div>
+                <button class="btn btn-secondary lmtc-btn">&#128065; View</button>
+              </div>
+
             </div>
           </div>
         </div>
@@ -1901,17 +2116,58 @@
       { wt: 20000, bf: 1.08 },
     ];
 
-    function getBF(coreWt) {
-      if (coreWt <= BF_POINTS[0].wt) return BF_POINTS[0].bf;
-      if (coreWt >= BF_POINTS[BF_POINTS.length - 1].wt) return BF_POINTS[BF_POINTS.length - 1].bf;
-      for (var i = 0; i < BF_POINTS.length - 1; i++) {
-        var lo = BF_POINTS[i], hi = BF_POINTS[i + 1];
+    // Customer actual average BF, from measured NLL feedback (about 390 jobs).
+    // There is no feedback above 15,000 kg: there the standard table alone is used.
+    var BF_CUST_POINTS = [
+      { wt: 200, bf: 1.27 },
+      { wt: 500, bf: 1.2533 },
+      { wt: 1000, bf: 1.2215 },
+      { wt: 2000, bf: 1.1942 },
+      { wt: 5000, bf: 1.1656 },
+      { wt: 15000, bf: 1.1160 },
+    ];
+    // Feedback per customer (actual BF) behind the average: core weight, Esennar, Al-Jizzi, U2, average
+    var BF_CUST_DETAIL = [
+      ['Up to 200 kg', 1.28, 1.26, null, 1.27],
+      ['Up to 500 kg', 1.25, 1.24, 1.27, 1.2533],
+      ['Up to 1000 kg', 1.22, 1.21, 1.2344, 1.2215],
+      ['Up to 2000 kg', 1.20, 1.17, 1.2126, 1.1942],
+      ['Up to 5000 kg', 1.16, null, 1.1712, 1.1656],
+      ['Up to 15000 kg', null, null, 1.1160, 1.1160],
+      ['20000 kg & above', null, null, null, null]
+    ];
+
+    // Linear interpolation between table points (flat beyond the first and last point)
+    function interpBF(points, coreWt) {
+      if (coreWt <= points[0].wt) return points[0].bf;
+      if (coreWt >= points[points.length - 1].wt) return points[points.length - 1].bf;
+      for (var i = 0; i < points.length - 1; i++) {
+        var lo = points[i], hi = points[i + 1];
         if (coreWt >= lo.wt && coreWt <= hi.wt) {
           var t = (coreWt - lo.wt) / (hi.wt - lo.wt);
           return lo.bf + t * (hi.bf - lo.bf);
         }
       }
-      return BF_POINTS[BF_POINTS.length - 1].bf;
+      return points[points.length - 1].bf;
+    }
+
+    // Building factor: the highest of Standard (by core weight) and Customer actual (NLL feedback).
+    // Core geometry BF needs core step / joint data, which this form does not take, so it is not used.
+    // A 5-limb core raises the standard BF by ×1.10 (V8.2 rule).
+    function currentLimbs() {
+      var el = document.getElementById('f-limbs');
+      return el && el.value === '5' ? 5 : 3;
+    }
+
+    function getBFParts(coreWt, limbs) {
+      var std = interpBF(BF_POINTS, coreWt) * (limbs === 5 ? 1.10 : 1);
+      var cust = coreWt > BF_CUST_POINTS[BF_CUST_POINTS.length - 1].wt ? null : interpBF(BF_CUST_POINTS, coreWt);
+      var useCust = cust !== null && cust > std;
+      return { std: std, cust: cust, geo: null, bf: useCust ? cust : std, src: useCust ? 'customer' : 'standard', limbs: limbs === 5 ? 5 : 3 };
+    }
+
+    function getBF(coreWt, limbs) {
+      return getBFParts(coreWt, limbs).bf;
     }
 
     function getGrade(wkg) {
@@ -1976,7 +2232,8 @@
       if (wkg === null) return null;
       var coreWt = safeNum(h.coreWt !== undefined ? h.coreWt : h.cwt);
       var bf = safeNum(h.bf);
-      if (bf === null) bf = coreWt ? parseFloat(getBF(coreWt).toFixed(4)) : 0;
+      var limbs = Number(h.limbs) === 5 ? 5 : 3;
+      if (bf === null) bf = coreWt ? parseFloat(getBF(coreWt, limbs).toFixed(4)) : 0;
       var g = getGrade(Math.round(wkg * 100) / 100);
       var fluxStr = String(h.flux == null ? '' : h.flux).trim();
       var out = {
@@ -1991,6 +2248,7 @@
         area: safeNum(h.area),
         areaUnit: (h.areaUnit === 'mm2' || h.areaUnit === 'cm2') ? h.areaUnit : null,
         isFluxCalculated: !!h.isFluxCalculated,
+        limbs: limbs,
         coreWt: coreWt,
         nll: safeNum(h.nll),
         bf: bf,
@@ -2076,7 +2334,8 @@
       var reqBox = document.getElementById('import-notice');
       if (reqBox && /\b(ready|missing)\b/.test(reqBox.className)) { reqBox.style.display = 'none'; reqBox.textContent = ''; }
 
-      var bf = getBF(coreWt);
+      var limbs = currentLimbs();
+      var bf = getBF(coreWt, limbs);
       
       // Specific loss at test FD
       var wkgFD = nll / (coreWt * bf);
@@ -2135,6 +2394,7 @@
         areaUnit: areaVal ? areaUnit : null,
         isFluxCalculated: isFluxCalculated,
         coreWt: coreWt, nll: nll,
+        limbs: limbs,
         bf: parseFloat(bf.toFixed(4)),
         wkg: parseFloat(wkg17.toFixed(4)),
         grade: grade ? grade.grade : 'Out of Range',
@@ -2169,7 +2429,7 @@
       }
 
       try {
-        renderResult(wkg17, bf, coreWt, nll, flux, grade, ref, cust, wkgFD, freq, rangeUsed, formulaUsed);
+        renderResult(wkg17, bf, coreWt, nll, flux, grade, ref, cust, wkgFD, freq, rangeUsed, formulaUsed, limbs);
       } catch (e) {
         console.error('renderResult failed:', e);
       }
@@ -2217,13 +2477,32 @@
       document.getElementById('dr-range').style.color = gradeColor;
     }
 
-    function renderResult(wkg, bf, coreWt, nll, flux, grade, ref, cust, wkgFD, freq, rangeUsed, formulaUsed) {
+    // The three building factors side by side; the one used is marked.
+    function bfBreakdownHtml(coreWt, limbs) {
+      if (!(coreWt > 0)) return '';
+      var p = getBFParts(coreWt, limbs);
+      function box(label, val, used, note) {
+        return '<div class="bf-box' + (used ? ' used' : '') + '">' +
+          '<div class="bf-box-lbl">' + label + '</div>' +
+          '<div class="bf-box-val">' + (val === null ? 'n/a' : val.toFixed(4)) + '</div>' +
+          (used ? '<div class="bf-box-tag">&#10003; Considered</div>' : (note ? '<div class="bf-box-note">' + note + '</div>' : '')) +
+          '</div>';
+      }
+      return '<div class="bf-breakdown">' +
+        '<div class="bf-breakdown-title">Building factor &mdash; highest value considered: <b>' + p.bf.toFixed(4) + '</b></div>' +
+        '<div class="bf-box-row">' +
+        box(p.limbs === 5 ? 'Standard (by core wt) &times;1.10 5-limb' : 'Standard (by core wt)', p.std, p.src === 'standard') +
+        box('Customer actual (NLL feedback)', p.cust, p.src === 'customer', p.cust === null ? 'No feedback above 15,000 kg' : '') +
+        '</div></div>';
+    }
+
+    function renderResult(wkg, bf, coreWt, nll, flux, grade, ref, cust, wkgFD, freq, rangeUsed, formulaUsed, limbs) {
       var wkgFmt = wkg.toFixed(2);
       wkgFD = wkgFD || wkg;
       freq = freq || 50;
       var html = '';
 
-      var traceHtml = '';
+      var traceHtml = bfBreakdownHtml(coreWt, limbs);
 
       if (grade) {
         html = '<div class="result-card success">' +
@@ -2280,7 +2559,58 @@
       showToast('success', 'w/kg = ' + wkgFmt + '  Grade: ' + (grade ? grade.grade : 'Out of range'));
     }
 
+    // Dashboard charts from History: qty enquired (core weight, MT) per grade and per customer.
+    function renderHistoryCharts() {
+      var distEl = document.getElementById('dash-grade-dist');
+      var custEl = document.getElementById('dash-cust-qty');
+      if (!distEl || !custEl) return;
+      var fmtMT = function (v) { return v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+      var wt = function (h) { var w = Number(h.coreWt); return isFinite(w) && w > 0 ? w : 0; };
+
+      // grade colours of the light style
+      var GC = { '23HP70D': '#0f9d8a', '23HP75D': '#22a556', '23HP80D': '#13a8d4', '23HP85D': '#2f6fde', '23HP90D': '#5b4fd8',
+        '23HP95D': '#9a45c9', '27HP100': '#d2408c', '30HP105': '#e0702a', '27CG120': '#d99a00', '30CG130': '#d64545' };
+      var stats = GRADES.map(function (g) {
+        var rows = kryfsHistory.filter(function (h) { return h.grade === g.grade; });
+        return { g: g, count: rows.length, mt: rows.reduce(function (s, h) { return s + wt(h); }, 0) / 1000 };
+      });
+      var maxMT = Math.max.apply(null, stats.map(function (s) { return s.mt; }));
+      if (!kryfsHistory.length || !stats.some(function (s) { return s.count; })) {
+        distEl.innerHTML = '<div class="hchart-empty">No graded calculations in History yet.</div>';
+      } else {
+        distEl.innerHTML = '<div class="gdist">' + stats.map(function (s) {
+          var h = maxMT > 0 ? Math.max(s.count ? 1.5 : 0, s.mt / maxMT * 100) : (s.count ? 4 : 0);
+          return '<div class="gdist-col" title="' + s.g.grade + ': ' + fmtMT(s.mt) + ' MT · ' + s.count + ' enquiries">' +
+            (s.count ? '<div class="gdist-enq">' + s.count + ' Enq</div><div class="gdist-mt">' + fmtMT(s.mt) + ' MT</div>' : '') +
+            '<div class="gdist-bar" style="height:' + h.toFixed(1) + '%;background:' + (GC[s.g.grade] || s.g.color) + '"></div></div>';
+        }).join('') + '</div><div class="gdist-lbls">' + stats.map(function (s) {
+          return '<div>' + s.g.grade + '</div>';
+        }).join('') + '</div>';
+      }
+
+      var map = {};
+      kryfsHistory.forEach(function (h) {
+        var c = String(h.cust || '').trim();
+        if (!c || c === '—') c = 'Unspecified';
+        var key = c.toUpperCase();
+        if (!map[key]) map[key] = { name: c, kg: 0, count: 0 };
+        map[key].kg += wt(h);
+        map[key].count++;
+      });
+      var rows = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.kg - a.kg; });
+      var PAL = ['#16325c', '#13a8d4', '#2fae66', '#f28c1c', '#c8102e', '#6b4fd8', '#0a7bc2', '#e0a100', '#8c5a2b', '#3f8f6b'];
+      var maxKg = rows.length ? rows[0].kg : 0;
+      custEl.innerHTML = rows.length ? '<div class="cqty">' + rows.map(function (r, i) {
+        var pct = maxKg > 0 ? r.kg / maxKg * 100 : 0;
+        return '<div class="cqty-row" title="' + escapeHtml(r.name) + ': ' + fmtMT(r.kg / 1000) + ' MT · ' + r.count + ' enquiries">' +
+          '<div class="cqty-name">' + escapeHtml(r.name) + '</div>' +
+          '<div class="cqty-track"><div class="cqty-bar" style="width:' + pct.toFixed(1) + '%;background:' + PAL[i % PAL.length] + '"></div></div>' +
+          '<div class="cqty-val">' + fmtMT(r.kg / 1000) + ' MT</div></div>';
+      }).join('') + '</div>' : '<div class="hchart-empty">No calculations in History yet.</div>';
+    }
+
     function updateDashboard() {
+      try { renderHistoryCharts(); } catch (e) { console.error('History charts failed:', e); }
       try {
         document.getElementById('d-total').textContent = kryfsHistory.length;
         var graded = kryfsHistory.filter(function (h) { return h.grade !== 'Out of Range'; }).length;
@@ -2289,21 +2619,16 @@
           var last = kryfsHistory[0];
           document.getElementById('d-last-wkg').textContent = (last.wkg && typeof last.wkg === 'number') ? last.wkg.toFixed(2) : '—';
           document.getElementById('d-last-grade').textContent = last.grade || '—';
-          var g = getGrade(last.wkg);
-          document.getElementById('last-result-preview').style.display = 'block';
-          document.getElementById('last-result-body').innerHTML =
-            '<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap">' +
-            '<div style="font-size:40px;font-weight:900;color:' + (g ? g.color : 'var(--accent2)') + '">' + escapeHtml(last.grade || '—') + '</div>' +
-            '<div><div style="font-size:12px;color:var(--muted)">w/kg @ 1.7T</div><div style="font-size:24px;font-weight:800;color:var(--green)">' + ((last.wkg && typeof last.wkg === 'number') ? last.wkg.toFixed(2) : '—') + '</div></div>' +
-            '<div><div style="font-size:12px;color:var(--muted)">BF</div><div style="font-size:22px;font-weight:800;color:var(--gold)">' + escapeHtml(last.bf || '—') + '</div></div>' +
-            '<div><div style="font-size:12px;color:var(--muted)">Core Wt</div><div style="font-size:18px;font-weight:700">' + (last.coreWt ? Number(last.coreWt).toLocaleString() : '—') + ' kg</div></div>' +
-            '<div><div style="font-size:12px;color:var(--muted)">NLL</div><div style="font-size:18px;font-weight:700">' + (last.nll ? Number(last.nll).toLocaleString() : '—') + ' W</div></div>' +
-            '<div><div style="font-size:12px;color:var(--muted)">Customer</div><div style="font-size:14px;font-weight:600">' + escapeHtml(last.cust || '—') + '</div></div>' +
-            '<div><div style="font-size:12px;color:var(--muted)">Ref</div><div style="font-size:14px;font-weight:600">' + escapeHtml(last.ref || '—') + '</div></div>' +
-            '</div>';
+          // the dashboard card shows the latest calculation in History (also after a reload)
+          if (typeof last.wkg === 'number' && last.coreWt) {
+            updateDashboardResultCard(last.wkg, Number(last.bf) || 0, last.coreWt, last.nll, getGrade(Math.round(last.wkg * 100) / 100));
+          }
           if (last.wkg && typeof last.wkg === 'number') {
             renderBands(last.wkg);
           }
+        } else {
+          var drCard = document.getElementById('dash-result-card');
+          if (drCard) drCard.style.display = 'none';
         }
       } catch (e) {
         console.error('Dashboard rendering failed:', e);
@@ -2487,6 +2812,7 @@
             'Flux Density (Tesla)': h.flux || '—',
             'Volts/Turn (V)': h.vturn || '—',
             'Core Area': h.area ? (h.area + ' ' + (h.areaUnit || 'cm2')) : '—',
+            'Core Construction': (h.limbs === 5 ? 5 : 3) + '-limb',
             'Building Factor (BF)': h.bf,
             'w/kg @ 1.7T': h.wkg,
             'CRGO Grade': h.grade
@@ -2520,9 +2846,10 @@
       document.getElementById('f-vturn').value = h.vturn || '';
       document.getElementById('f-area').value = h.area || '';
       document.getElementById('f-area-unit').value = h.areaUnit || 'cm2';
+      document.getElementById('f-limbs').value = h.limbs === 5 ? '5' : '3';
       document.getElementById('f-ref').value = (h.ref && h.ref !== '—') ? h.ref : '';
       document.getElementById('f-cust').value = (h.cust && h.cust !== '—') ? h.cust : '';
-      if (typeof autoUpdateBF === 'function') autoUpdateBF();
+      updateBFPreview();
       switchTab('calculator');
       showToast('info', 'Editing history record — update values and click Calculate CRGO Grade.');
     }
@@ -2682,8 +3009,16 @@
       var cw = parseFloat(document.getElementById('f-cwt').value);
       var bfEl = document.getElementById('f-bf');
       if (bfEl) {
-        if (cw > 0) { bfEl.value = getBF(cw).toFixed(4); }
-        else { bfEl.value = ''; }
+        var bfHint = document.getElementById('bf-hint');
+        if (cw > 0) {
+          var p = getBFParts(cw, currentLimbs());
+          bfEl.value = p.bf.toFixed(4);
+          if (bfHint) bfHint.textContent = 'Standard ' + p.std.toFixed(4) + (p.limbs === 5 ? ' (×1.10 5-limb)' : '') + ' · Customer ' + (p.cust === null ? 'n/a' : p.cust.toFixed(4)) +
+            ' → ' + (p.src === 'customer' ? 'Customer actual' : 'Standard') + ' used (highest)';
+        } else {
+          bfEl.value = '';
+          if (bfHint) bfHint.textContent = 'Highest of Standard / Customer actual BF (by core weight)';
+        }
         bfEl.style.color = 'var(--gold)';
         bfEl.style.fontWeight = '700';
       }
@@ -2738,6 +3073,7 @@
         bfEl.style.fontWeight = '700';
       }
       document.getElementById('f-area-unit').value = 'cm2';
+      document.getElementById('f-limbs').value = '3';
       document.getElementById('result-section').style.display = 'none';
 
       var rHint = document.getElementById('rating-hint');
@@ -3171,6 +3507,7 @@
               "Flux Density (Tesla)": h.flux || '—',
               "Volts/Turn (V)": h.vturn || '—',
               "Core Area": h.area ? (h.area + ' ' + (h.areaUnit || 'cm2')) : '—',
+              "Core Construction": (h.limbs === 5 ? 5 : 3) + '-limb',
               "Building Factor (BF)": h.bf,
               "w/kg @ 1.7T": h.wkg,
               "CRGO Grade": h.grade
@@ -3635,6 +3972,7 @@
         markImportField(IMPORT_FIELDS[k].id, null);
       });
       markImportField('f-cust', null);
+      markImportField('f-limbs', null);
       REQUIRED_FIELDS.forEach(function (f) { var el = document.getElementById(f[0]); if (el) el.classList.remove('req-missing'); });
       var box = document.getElementById('import-notice');
       if (box) { box.style.display = 'none'; box.textContent = ''; }
@@ -3719,6 +4057,17 @@
         markImportField('f-cust', 'ok', 'Matched from the drawing');
       } else if (custEl) {
         markImportField('f-cust', 'missing', 'Customer not found on the drawing \u2013 enter the name');
+      }
+      // Core construction: 3-limb unless the drawing says otherwise (like 50 Hz for frequency)
+      var limbsEl = document.getElementById('f-limbs');
+      if (limbsEl) {
+        if (result.limbs) {
+          limbsEl.value = String(result.limbs.value);
+          markImportField('f-limbs', 'check', 'From drawing: \u201c' + result.limbs.text + '\u201d \u2013 please check');
+        } else {
+          limbsEl.value = '3';
+          markImportField('f-limbs', 'check', 'Not on the drawing \u2013 3-limb assumed, change if 5-limb');
+        }
       }
       updateBFPreview();
       renderImportSummary(result, meta);
@@ -3816,6 +4165,23 @@
         row.appendChild(icon); row.appendChild(name); row.appendChild(val); row.appendChild(src);
         table.appendChild(row);
       });
+      (function () {
+        var row = document.createElement('div');
+        row.className = 'imp-sum-row';
+        var icon = document.createElement('span'), name = document.createElement('span'), val = document.createElement('span'), src = document.createElement('span');
+        name.className = 'imp-sum-name'; val.className = 'imp-sum-val imp-check'; src.className = 'imp-sum-src';
+        icon.textContent = '\u26a0\ufe0f';
+        name.textContent = 'Core Construction';
+        if (result.limbs) {
+          val.textContent = result.limbs.value + '-limb';
+          src.textContent = '\u201c' + result.limbs.text + '\u201d' + (result.limbs.page ? ' \u00b7 page ' + result.limbs.page : '') + (result.limbs.value === 5 ? ' \u00b7 standard BF \u00d71.10' : '');
+        } else {
+          val.textContent = '3-limb (assumed)';
+          src.textContent = 'Not on the drawing \u2013 change if 5-limb (standard BF \u00d71.10)';
+        }
+        row.appendChild(icon); row.appendChild(name); row.appendChild(val); row.appendChild(src);
+        table.appendChild(row);
+      })();
       el.appendChild(table);
       if (result.wkgSpec) {
         var spec = document.createElement('div');
@@ -3904,8 +4270,118 @@
           rangeText = '1.21 &ndash; 1.40 w/kg &amp; above';
         }
         return '<tr><td><span class="grade-pill" style="background:' + g.color + '22;color:' + g.color + ';border:1px solid ' + g.color + '55">' + g.grade + '</span></td>' +
-          '<td>' + rangeText + '</td></tr>';
+          '<td style="text-align:right">' + rangeText + '</td></tr>';
       }).join('');
+    }
+
+    // ── REFERENCE: CUSTOMER BF FEEDBACK, MILL CORE LOSS, POWER RATIO ────
+    // Mill core loss, W/kg at 50 Hz: mill, grade, thickness (mm), [1.10, 1.30, 1.50, 1.70, 1.80 T]
+    var MILL_LOSS = [
+      ['NLMK', 'NV23S-85L', 0.23, [0.303, 0.425, 0.584, 0.849, 1.132]],
+      ['NLMK', 'NV23S-90', 0.23, [0.343, 0.475, 0.64, 0.894, 1.162]],
+      ['NLMK', 'NV23S-90L', 0.23, [0.306, 0.433, 0.598, 0.889, 1.202]],
+      ['NLMK', 'NV23S-95', 0.23, [0.332, 0.462, 0.63, 0.922, 1.25]],
+      ['NLMK', 'NV23S-95L', 0.23, [0.329, 0.46, 0.632, 0.941, 1.267]],
+      ['NLMK', 'NV23S-100', 0.23, [0.383, 0.526, 0.702, 0.968, 1.268]],
+      ['NLMK', 'NV23S-110', 0.23, [0.397, 0.542, 0.727, 1.031, 1.363]],
+      ['NLMK', 'NV27S-95', 0.27, [0.36, 0.502, 0.681, 0.948, 1.229]],
+      ['NLMK', 'NV27S-95L', 0.27, [0.336, 0.475, 0.658, 0.946, 1.222]],
+      ['NLMK', 'NV27S-100', 0.27, [0.371, 0.516, 0.699, 0.978, 1.279]],
+      ['NLMK', 'NV27S-100L', 0.27, [0.343, 0.484, 0.671, 0.979, 1.272]],
+      ['NLMK', 'NV27S-105', 0.27, [0.384, 0.533, 0.72, 1.015, 1.353]],
+      ['NLMK', 'NV27S-105L', 0.27, [0.353, 0.5, 0.695, 1.023, 1.36]],
+      ['NLMK', 'NV27S-110', 0.27, [0.41, 0.565, 0.757, 1.06, 1.427]],
+      ['NLMK', 'NV27S-120', 0.27, [0.438, 0.602, 0.803, 1.112, 1.438]],
+      ['NLMK', 'NV30S-100', 0.3, [0.384, 0.536, 0.726, 1, 1.265]],
+      ['NLMK', 'NV30S-100L', 0.3, [0.362, 0.509, 0.698, 0.997, 1.277]],
+      ['NLMK', 'NV30S-105', 0.3, [0.399, 0.556, 0.752, 1.039, 1.318]],
+      ['NLMK', 'NV30S-105L', 0.3, [0.374, 0.525, 0.719, 1.038, 1.348]],
+      ['NLMK', 'NV30S-110', 0.3, [0.405, 0.566, 0.769, 1.063, 1.343]],
+      ['NLMK', 'NV30S-110L', 0.3, [0.382, 0.536, 0.738, 1.07, 1.388]],
+      ['NLMK', 'NV30S-120', 0.3, [0.416, 0.582, 0.791, 1.113, 1.457]],
+      ['NLMK', 'NV35S-120', 0.35, [0.465, 0.645, 0.87, 1.199, 1.536]],
+      ['NLMK', 'NV35S-130', 0.35, [0.479, 0.666, 0.898, 1.252, 1.649]],
+      ['JFE', '23JGSD080', 0.23, [0.3072, 0.422, 0.5634, 0.7587, 0.9157]],
+      ['JFE', '23JGSD085', 0.23, [0.3099, 0.4266, 0.5688, 0.7748, 0.9582]],
+      ['JFE', '23JGH090', 0.23, [0.3442, 0.4618, 0.6266, 0.8786, 1.1423]],
+      ['JFE', '23JGH095', 0.23, [0.3789, 0.5104, 0.6842, 0.961, 1.2467]],
+      ['JFE', '27JGH100', 0.27, [0.3971, 0.5265, 0.6951, 0.9569, 1.2089]],
+      ['JFE', '27JGH110', 0.27, [0.4059, 0.553, 0.7462, 1.0276, 1.3012]],
+      ['JFE', '27JG120', 0.27, [0.417, 0.5788, 0.7927, 1.1292, 1.4481]],
+      ['JFE', '30JGH105', 0.3, [0.3815, 0.5355, 0.714, 0.9847, 1.2171]],
+      ['JFE', '30JG130', 0.3, [0.4309, 0.6056, 0.847, 1.216, 1.5164]],
+      ['Baosteel', 'B23R075 (23DR75)', 0.23, [0.2835, 0.3997, 0.5406, 0.7398, 0.9154]],
+      ['Baosteel', 'B23R070 (23DR70)', 0.23, [0.2645, 0.3756, 0.5075, 0.6834, 0.8384]]
+    ];
+    // Power ratio exponent n per induction step: grade, 1.10→1.30, 1.30→1.50, 1.50→1.70, 1.70→1.80 T
+    var POWER_RATIO_N = [
+      ['NV23S-85L', 2.025, 2.221, 2.989, 5.033],
+      ['NV23S-90', 1.949, 2.084, 2.67, 4.587],
+      ['NV23S-90L', 2.078, 2.256, 3.168, 5.277],
+      ['NV23S-95', 1.978, 2.167, 3.043, 5.325],
+      ['NV23S-95L', 2.006, 2.22, 3.18, 5.204],
+      ['NV23S-100', 1.899, 2.017, 2.567, 4.723],
+      ['NV23S-110', 1.864, 2.052, 2.791, 4.884],
+      ['NV27S-95', 1.99, 2.131, 2.643, 4.542],
+      ['NV27S-95L', 2.072, 2.277, 2.901, 4.479],
+      ['NV27S-100', 1.975, 2.121, 2.683, 4.694],
+      ['NV27S-100L', 2.061, 2.283, 3.018, 4.58],
+      ['NV27S-105', 1.963, 2.102, 2.744, 5.029],
+      ['NV27S-105L', 2.084, 2.301, 3.089, 4.982],
+      ['NV27S-110', 1.92, 2.044, 2.69, 5.201],
+      ['NV27S-120', 1.904, 2.013, 2.601, 4.498],
+      ['NV30S-100', 1.996, 2.12, 2.558, 4.113],
+      ['NV30S-100L', 2.04, 2.207, 2.849, 4.33],
+      ['NV30S-105', 1.986, 2.11, 2.583, 4.161],
+      ['NV30S-105L', 2.03, 2.197, 2.934, 4.572],
+      ['NV30S-110', 2.004, 2.142, 2.587, 4.091],
+      ['NV30S-110L', 2.028, 2.235, 2.968, 4.552],
+      ['NV30S-120', 2.01, 2.144, 2.729, 4.712],
+      ['NV35S-120', 1.959, 2.091, 2.563, 4.333],
+      ['NV35S-130', 1.973, 2.089, 2.655, 4.819],
+      ['23JGSD080', 1.901, 2.019, 2.378, 3.291],
+      ['23JGSD085', 1.913, 2.01, 2.469, 3.717],
+      ['23JGH090', 1.759, 2.133, 2.701, 4.592],
+      ['23JGH095', 1.783, 2.048, 2.714, 4.554],
+      ['27JGH100', 1.688, 1.941, 2.554, 4.09],
+      ['27JGH110', 1.851, 2.094, 2.557, 4.13],
+      ['27JG120', 1.963, 2.198, 2.827, 4.352],
+      ['30JGH105', 2.03, 2.01, 2.568, 3.707],
+      ['30JG130', 2.037, 2.344, 2.889, 3.862],
+      ['B23R075 (23DR75)', 2.056, 2.11, 2.506, 3.726]
+    ];
+    var POWER_RATIO_N_AVG = [1.964, 2.133, 2.946, 4.292];
+
+    function renderRefCustBfTable() {
+      var el = document.getElementById('ref-custbf-table');
+      if (!el) return;
+      el.innerHTML = BF_CUST_DETAIL.map(function (r) {
+        return '<tr><td>' + escapeHtml(r[0]) + '</td>' + r.slice(1).map(function (v, i) {
+          if (v === null) return '<td class="num" style="color:#8a9ab0">&mdash;</td>';
+          return '<td class="num">' + (i === 3 ? '<b>' + v.toFixed(4) + '</b>' : v.toFixed(3)) + '</td>';
+        }).join('') + '</tr>';
+      }).join('');
+    }
+
+    function renderRefLossTable() {
+      var el = document.getElementById('ref-loss-table');
+      if (!el) return;
+      var f = document.getElementById('ref-loss-filter');
+      var q = f ? f.value.trim().toLowerCase() : '';
+      var rows = MILL_LOSS.filter(function (c) { return (c[0] + ' ' + c[1]).toLowerCase().indexOf(q) !== -1; });
+      el.innerHTML = rows.length ? rows.map(function (c) {
+        return '<tr><td>' + escapeHtml(c[0]) + '</td><td><b>' + escapeHtml(c[1]) + '</b></td><td class="num">' + c[2] + '</td>' +
+          c[3].map(function (v) { return '<td class="num">' + v.toFixed(3) + '</td>'; }).join('') + '</tr>';
+      }).join('') : '<tr><td colspan="8" style="color:var(--muted)">No grade matches the filter.</td></tr>';
+    }
+
+    function renderRefPowerRatioTable() {
+      var el = document.getElementById('ref-n-table');
+      if (!el) return;
+      el.innerHTML = POWER_RATIO_N.map(function (r) {
+        return '<tr><td>' + escapeHtml(r[0]) + '</td>' + r.slice(1).map(function (v) { return '<td class="num">' + v.toFixed(3) + '</td>'; }).join('') + '</tr>';
+      }).join('') + '<tr class="ref-avg-row"><td><b>Average ratio factor</b></td>' +
+        POWER_RATIO_N_AVG.map(function (v) { return '<td class="num"><b>' + v.toFixed(3) + '</b></td>'; }).join('') + '</tr>';
     }
 
     // INIT
@@ -3914,22 +4390,9 @@
     renderHistory();
     updateDashboard();
     renderRefGradeTable();
-
-    // ── LOCALHOST BANNER ────────────────────────────────────────────────
-    (function () {
-      var isLocalhost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-      var banner = document.getElementById('localhost-banner');
-      if (banner && isLocalhost) {
-        banner.style.display = 'flex';
-        document.getElementById('local-url').textContent = location.href;
-      }
-    })();
-
-    function copyURL() {
-      navigator.clipboard && navigator.clipboard.writeText(location.href)
-        .then(function () { showToast('success', 'URL copied! Share with your team.'); })
-        .catch(function () { showToast('info', 'URL: ' + location.href); });
-    }
+    renderRefCustBfTable();
+    renderRefLossTable();
+    renderRefPowerRatioTable();
 
     // ── AUTHENTICATION, USER SESSION & USERS/LICENSES ────────────────
     var currentUser = null;
@@ -4152,6 +4615,7 @@
               area: c.area || null,
               areaUnit: c.area_unit || null,
               isFluxCalculated: !!c.is_flux_calculated,
+              limbs: c.limbs,
               bf: c.bf,
               wkg: c.wkg,
               grade: c.grade || 'Out of Range',
@@ -4235,6 +4699,7 @@
             area: record.area,
             areaUnit: record.areaUnit,
             isFluxCalculated: record.isFluxCalculated,
+            limbs: record.limbs === 5 ? 5 : 3,
             fileName: record.fileName,
             deviceInfo: navigator.platform + ' | ' + navigator.userAgent.slice(0, 80)
           })

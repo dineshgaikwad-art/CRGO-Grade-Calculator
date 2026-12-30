@@ -491,6 +491,23 @@
   }
 
   // pages: [{ page, source: 'text'|'ocr'|'sheet', tokens: [...] }]
+  // Core construction stated on the drawing: "5 limb", "five-leg core", "# of Legs: 5", "No. of limbs 3".
+  // Only an explicit 3 or 5 counts; anything else is left to the user (3-limb is the default).
+  var LIMB_WORDS = { three: 3, five: 5 };
+  function findLimbs(lines) {
+    for (var i = 0; i < lines.length; i++) {
+      var t = lines[i].text;
+      // bounded separators only: no nested or overlapping repeats (no slow regex on crafted text)
+      var m = t.match(/(?:#|\bno\.?|\bnumber)[ ]{0,3}of[ ]{0,3}(?:leg|limb)s?[ :=\-]{0,4}(\d)\b/i) ||
+        t.match(/\b([35]|three|five)[ \-]{0,3}(?:leg|limb)s?\b/i);
+      if (!m) continue;
+      var n = LIMB_WORDS[String(m[1]).toLowerCase()] || parseInt(m[1], 10);
+      var at = Math.max(0, m.index - 20);
+      if (n === 3 || n === 5) return { value: n, text: (at > 0 ? '\u2026' : '') + t.slice(at, m.index + m[0].length + 12).trim(), page: lines[i].page };
+    }
+    return null;
+  }
+
   function extract(pages, opts) {
     opts = opts || {};
     var lines = [];
@@ -522,6 +539,7 @@
     }
 
     var cust = findCustomer(lines, opts.customers);
+    var limbs = findLimbs(lines);
 
     // Do the three values fit together? Specific loss of CRGO is roughly 0.5 - 2.2 W/kg.
     var warnings = [];
@@ -541,6 +559,7 @@
     return {
       fields: fields,
       customer: cust,
+      limbs: limbs,
       ref: info.ref || null,
       wkgSpec: info.wkgSpec || null,
       missing: missing,

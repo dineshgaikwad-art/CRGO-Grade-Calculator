@@ -166,3 +166,11 @@ test('digital text: a dash between numbers is not turned into a decimal point', 
   const r = X.extract(page([['Total Core Weight (kg)'], ['3315-80']]));
   assert.equal(val(r, 'cwt'), null);
 });
+
+test('core construction: 5-limb / 5 legs is read, nothing guessed otherwise', () => {
+  assert.equal(X.extract(page([['Core type : 5 limb'], ['Core Weight (kg) : 4000']])).limbs.value, 5);
+  assert.equal(X.extract(page([['# of Legs: 5'], ['Core Weight (kg) : 4000']])).limbs.value, 5);
+  assert.equal(X.extract(page([['THREE LEG CORE'], ['Core Weight (kg) : 900']])).limbs.value, 3);
+  assert.equal(X.extract(page([['Core Weight (kg) : 4000'], ['No Load Loss : 3000 W']])).limbs, null);
+  assert.equal(X.extract(page([['Item 25 limb clamp'], ['Core Weight (kg) : 4000']])).limbs, null);
+});
