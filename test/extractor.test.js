@@ -174,3 +174,77 @@ test('core construction: 5-limb / 5 legs is read, nothing guessed otherwise', ()
   assert.equal(X.extract(page([['Core Weight (kg) : 4000'], ['No Load Loss : 3000 W']])).limbs, null);
   assert.equal(X.extract(page([['Item 25 limb clamp'], ['Core Weight (kg) : 4000']])).limbs, null);
 });
+
+// free-placed tokens: [text, x, y, width, conf]
+function placed(list, source) {
+  return [{ page: 1, source: source || 'text', tokens: list.map(([t, x, y, w, conf]) => ({ t, x0: x, x1: x + w, y0: y - 8, y1: y, conf })) }];
+}
+
+test('total weight beside another column header; it equals the sum of the part totals', () => {
+  const r = X.extract(placed([
+    ['LEG', 160, 20, 18], ['MAX', 220, 20, 18], ['TOTAL', 600, 20, 25], ['WT.=', 627, 20, 20], ['1723.09 KG', 653, 20, 45],
+    ['TOTAL WT =', 110, 300, 45], ['300.45', 160, 300, 25],
+    ['TOTAL WT =', 280, 300, 45], ['212.82', 325, 300, 25],
+    ['TOTAL WT =', 440, 300, 45], ['346.35', 485, 300, 25],
+    ['TOTAL WT =', 650, 300, 45], ['863.48', 720, 300, 25]
+  ]));
+  assert.equal(val(r, 'cwt'), 1723.09);
+  assert.equal(r.fields.cwt.status, 'ok');
+});
+
+test('FREQ. header with the value under it', () => {
+  assert.equal(val(X.extract(page([['FREQ.'], ['60']])), 'freq'), 60);
+});
+
+test('loss given at a flux: "max watt loss at 1.7 T = 2407 W", also wrapped to the next line', () => {
+  let r = X.extract(page([['Max. watt loss including building factor at 1.7 T = 2407 W max']]));
+  assert.equal(val(r, 'nll'), 2407);
+  assert.equal(val(r, 'flux'), 1.7);
+  r = X.extract(placed([
+    ['3. MAX. WATT LOSS INCLUDING BUILDING FACTOR AT', 75, 460, 160], ['1.7 T =', 238, 460, 25],
+    ['4. FOR YOKE STAMPINGS HOLE DETAILS, REFER DRG.', 75, 468, 200], ['2407', 328, 468, 18], ['W MAX', 350, 468, 25]
+  ]));
+  assert.equal(val(r, 'nll'), 2407);
+  assert.equal(val(r, 'flux'), 1.7);
+  // a loss per kg is not the no-load loss
+  assert.equal(val(X.extract(page([['Watt loss per kg at 1.7 T = 1.05 W/kg']])), 'nll'), null);
+});
+
+test('OCR: "FD..1.467T" written together is the flux density', () => {
+  assert.equal(val(X.extract(page([['LV Turn-25 FD..1.467T NL']], 'ocr')), 'flux'), 1.467);
+});
+
+test('OCR: unclear words are used only for a missing main value with its unit, and marked to check', () => {
+  const r = X.extract(placed([
+    ['NOTE', 50, 100, 25, 92], ['FD.', 100, 100, 14, 16], ['-1.467T', 118, 100, 30, 16],
+    ['Core', 50, 140, 20, 95], ['Weight', 74, 140, 30, 95], ['(kg):', 108, 140, 22, 95], ['733.4', 134, 140, 25, 90]
+  ], 'ocr'));
+  assert.equal(val(r, 'flux'), 1.467);
+  assert.equal(r.fields.flux.status, 'check');
+  assert.equal(val(r, 'cwt'), 733.4);
+  // no unit next to the unclear number: not used
+  const r2 = X.extract(placed([['FD.', 100, 100, 14, 16], ['-1.467', 118, 100, 26, 16]], 'ocr'));
+  assert.equal(val(r2, 'flux'), null);
+});
+
+test('core construction from the file name when the drawing does not say', () => {
+  const r = X.extract(page([['Core Weight (kg) : 4000']]), { fileName: 'SAMPLE CHART-D CORE 5 LIMB (1).pdf' });
+  assert.equal(r.limbs.value, 5);
+  assert.equal(r.limbs.fromFile, true);
+  // the drawing wins over the file name
+  assert.equal(X.extract(page([['THREE LEG CORE']]), { fileName: 'core 5 limb.pdf' }).limbs.value, 3);
+  assert.equal(X.extract(page([['Core Weight (kg) : 4000']]), { fileName: 'order 25 limbo.pdf' }).limbs, null);
+});
+
+test('names added by an admin are read; built-in names are known', () => {
+  const rows = [['Lamination Wt. : 1520 kg'], ['Watt Loss Max = 1300 W']];
+  assert.equal(val(X.extract(page(rows)), 'cwt'), null);
+  const r = X.extract(page(rows), { extraLabels: { cwt: ['Lamination Wt'], nll: ['Watt Loss Max'] } });
+  assert.equal(val(r, 'cwt'), 1520);
+  assert.equal(val(r, 'nll'), 1300);
+  // a name is plain text: signs in it are not pattern characters
+  assert.equal(val(X.extract(page([['Lam. (Wt) = 980']]), { extraLabels: { cwt: ['Lam. (Wt)'] } }), 'cwt'), 980);
+  assert.equal(X.knowsLabel('cwt', 'Core Weight'), true);
+  assert.equal(X.knowsLabel('flux', 'FD'), true);
+  assert.equal(X.knowsLabel('cwt', 'Lamination Wt'), false);
+});

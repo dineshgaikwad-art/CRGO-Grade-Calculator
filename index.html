@@ -640,6 +640,11 @@
       background: linear-gradient(135deg, rgba(6, 214, 160, 0.07), var(--bg-card2));
     }
 
+    .result-card { position: relative; }
+    .result-report-btn { position: absolute; top: 18px; right: 18px; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 9px; border: 1px solid rgba(147,197,253,0.45); background: rgba(67,97,238,0.18); color: #dbe6ff; font-size: 12.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
+    .result-report-btn:hover { background: rgba(67,97,238,0.32); }
+    @media (max-width: 600px) { .result-report-btn { top: 12px; right: 12px; padding: 6px 10px; font-size: 11.5px; } }
+
     .result-card.error {
       border-color: rgba(230, 57, 70, 0.4);
       background: linear-gradient(135deg, rgba(230, 57, 70, 0.06), var(--bg-card2));
@@ -758,6 +763,32 @@
     .cqty-bar { height: 100%; border-radius: 6px; min-width: 2px; }
     .cqty-val { font-size: 12px; font-weight: 700; color: #13a8d4; text-align: right; white-space: nowrap; }
     .hchart-empty { color: #8a9ab0; font-size: 13px; padding: 30px 0; text-align: center; }
+    /* drawing field names (admin) */
+    .fl-row { display: grid; grid-template-columns: 170px 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); align-items: start; }
+    .fl-row .fl-name { font-weight: 700; font-size: 13px; color: #fff; }
+    .fl-row .fl-count { font-size: 11px; color: var(--muted); font-weight: 500; margin-top: 3px; }
+    .fl-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .fl-chip { display: inline-flex; align-items: center; gap: 6px; background: rgba(67,97,238,0.16); border: 1px solid rgba(67,97,238,0.4); color: #c7d2fe; border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 12px; font-weight: 600; }
+    .fl-chip.fixed { background: rgba(148,163,184,0.10); border-color: rgba(148,163,184,0.28); color: #aab4c3; padding: 3px 10px; font-weight: 500; }
+    .fl-chip.fixed:before { content: "\1F512"; font-size: 9px; opacity: 0.7; }
+    .fl-chip.mine { padding-right: 10px; }
+    .fl-chip button { background: rgba(230,57,70,0.18); border: none; color: #ff8a8a; border-radius: 50%; width: 18px; height: 18px; cursor: pointer; font-size: 11px; line-height: 18px; padding: 0; }
+    @media (max-width: 600px) { .fl-row { grid-template-columns: 1fr; gap: 4px; } }
+    /* customer filter with several customers ticked */
+    .cust-ms { position: relative; }
+    .cust-ms-btn { padding: 10px 14px; font-size: 13px; border-radius: 8px; border: 1px solid var(--border); background: #0f172a; color: var(--text); cursor: pointer; min-width: 190px; max-width: 260px; text-align: left; display: flex; justify-content: space-between; gap: 10px; align-items: center; font-family: inherit; }
+    .cust-ms-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .cust-ms-btn.active { border-color: rgba(67,97,238,0.7); }
+    .cust-ms-menu { display: none; position: absolute; z-index: 50; top: calc(100% + 4px); left: 0; width: 290px; background: #0f172a; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,0.45); padding: 8px; }
+    .cust-ms.open .cust-ms-menu { display: block; }
+    .cust-ms-find { width: 100%; padding: 7px 10px; font-size: 12.5px; border-radius: 7px; border: 1px solid var(--border); background: rgba(255,255,255,0.04); color: var(--text); box-sizing: border-box; }
+    .cust-ms-acts { display: flex; gap: 6px; margin: 7px 0; }
+    .cust-ms-acts button { flex: 1; padding: 5px 8px; font-size: 11.5px; font-weight: 700; border-radius: 6px; border: 1px solid var(--border); background: rgba(255,255,255,0.05); color: var(--text); cursor: pointer; }
+    .cust-ms-list { max-height: 260px; overflow-y: auto; }
+    .cust-ms-list label { display: flex; gap: 8px; align-items: center; padding: 6px 6px; font-size: 13px; border-radius: 6px; cursor: pointer; color: var(--text); }
+    .cust-ms-list label:hover { background: rgba(255,255,255,0.06); }
+    .cust-ms-list .cnt { margin-left: auto; color: var(--muted); font-size: 11px; }
+    .cust-ms-empty { color: var(--muted); font-size: 12px; padding: 8px 6px; }
     @media (max-width: 600px) {
       .v82-card { padding: 14px 12px; }
       .v82-card th, .v82-card td, .v82-card .tbl-compact th, .v82-card .tbl-compact td { padding: 7px 5px; font-size: 11.5px; }
@@ -1361,6 +1392,7 @@
     <button class="tab-btn" onclick="switchTab('reference')" id="tab-reference">&#128218; Reference</button>
     <button class="tab-btn" onclick="switchTab('graph')" id="tab-graph">&#128200; Curves Graph</button>
     <button class="tab-btn" onclick="switchTab('customers')" id="tab-customers">&#128101; Customers &amp; History</button>
+    <button class="tab-btn" onclick="switchTab('fields')" id="tab-fields">&#127991; Field Names</button>
     <button class="tab-btn" onclick="switchTab('admin')" id="tab-admin" style="display:none;">&#128737; Users</button>
     <div id="auth-user-pill" style="margin-left:auto; display:none; align-items:center; gap:8px; background:rgba(255,255,255,0.04); border:1px solid var(--border); padding:4px 6px 4px 8px; border-radius:999px; white-space:nowrap; flex-shrink:0;"></div>
   </div>
@@ -1893,9 +1925,14 @@
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
           <div style="display:flex; gap:10px; align-items:center; flex:1; flex-wrap:wrap;">
             <input type="search" id="history-search" name="kryfs_hist_q" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" data-lpignore="true" placeholder="🔍 Search Reference, Customer, User or Grade..." oninput="filterHistory()" style="flex:1; min-width:220px; padding:10px 14px; font-size:13px; border-radius:8px; border:1px solid var(--border); background:rgba(255,255,255,0.03); color:var(--text);" />
-            <select id="history-filter-cust" onchange="filterHistory()" style="padding:10px 14px; font-size:13px; border-radius:8px; border:1px solid var(--border); background:#0f172a; color:var(--text); cursor:pointer;">
-              <option value="">All Customers</option>
-            </select>
+            <div class="cust-ms" id="history-filter-cust">
+              <button type="button" class="cust-ms-btn" id="cust-ms-btn" onclick="toggleCustMenu(event)" aria-haspopup="true"><span id="cust-ms-label">All Customers</span><span>&#9662;</span></button>
+              <div class="cust-ms-menu" onclick="event.stopPropagation()">
+                <input type="search" class="cust-ms-find" id="cust-ms-find" placeholder="Type to find, e.g. esennar" oninput="renderCustMenu()" autocomplete="off" />
+                <div class="cust-ms-acts"><button type="button" onclick="tickShownCustomers()">Tick shown</button><button type="button" onclick="clearCustomerFilter()">Clear (all)</button></div>
+                <div class="cust-ms-list" id="cust-ms-list"></div>
+              </div>
+            </div>
             <select id="history-filter-grade" onchange="filterHistory()" style="padding:10px 14px; font-size:13px; border-radius:8px; border:1px solid var(--border); background:#0f172a; color:var(--text); cursor:pointer;">
               <option value="">All Grades</option>
               <option value="PREMIUM">Premium</option>
@@ -2080,6 +2117,39 @@
             <tbody id="adm-users-body"></tbody>
           </table>
         </div>
+      </div>
+
+    </div>
+
+    <div class="tab-panel" id="panel-fields">
+      <div class="card" style="margin-bottom: 18px;">
+        <div class="card-header" style="margin-bottom: 6px;">
+          <div>
+            <div class="card-title" style="font-size:16px;">&#127991; Drawing Field Names</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px;">Names the import reads for each field. The built-in names (grey, &#128274;) are fixed. If a customer drawing uses a new name or caption, pick the field and add it: the next import reads it for everyone. Values that are not found are entered by hand as before.</div>
+          </div>
+        </div>
+        <div id="fl-form" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:10px 0 14px;">
+          <div>
+            <label for="fl-field" style="display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600;">Field</label>
+            <select id="fl-field" style="background:rgba(10,14,26,0.9);border:1px solid var(--border);color:var(--text);padding:9px 12px;border-radius:8px;font-size:13px;min-width:190px;">
+              <option value="cwt">Core weight</option>
+              <option value="nll">No-load loss (NLL)</option>
+              <option value="flux">Flux density</option>
+              <option value="freq">Frequency</option>
+              <option value="rating">Rating (kVA)</option>
+              <option value="vturn">Volts / Turn</option>
+              <option value="area">Net core area</option>
+            </select>
+          </div>
+          <div style="flex:1;min-width:200px;">
+            <label for="fl-label" style="display:block;font-size:11px;color:var(--muted);margin-bottom:4px;font-weight:600;">New name as written on the drawing</label>
+            <input type="text" id="fl-label" maxlength="40" autocomplete="off" placeholder="e.g. Lamination Wt" onkeydown="if(event.key==='Enter')addFieldLabel()" style="width:100%;box-sizing:border-box;background:rgba(10,14,26,0.9);border:1px solid var(--border);color:var(--text);padding:9px 12px;border-radius:8px;font-size:13px;" />
+          </div>
+          <button class="btn btn-primary" onclick="addFieldLabel()" style="padding:9px 18px;font-size:12.5px;">&#10133; Add name</button>
+        </div>
+        <div id="fl-note" style="display:none;font-size:12px;color:var(--gold);margin:8px 0 12px;"></div>
+        <div id="fl-list"></div>
       </div>
     </div>
 
@@ -2428,6 +2498,7 @@
         registerCustomCustomer(cust);
       }
 
+      lastResultTs = record.ts;
       try {
         renderResult(wkg17, bf, coreWt, nll, flux, grade, ref, cust, wkgFD, freq, rangeUsed, formulaUsed, limbs);
       } catch (e) {
@@ -2496,6 +2567,13 @@
         '</div></div>';
     }
 
+    var lastResultTs = null;
+    function viewLastReport() {
+      var h = lastResultTs ? kryfsHistory.find(function (x) { return x.ts === lastResultTs; }) : null;
+      if (!h) { showToast('warning', 'Open this calculation from Customers & History to export its report.'); return; }
+      exportRecordPDF(h);
+    }
+
     function renderResult(wkg, bf, coreWt, nll, flux, grade, ref, cust, wkgFD, freq, rangeUsed, formulaUsed, limbs) {
       var wkgFmt = wkg.toFixed(2);
       wkgFD = wkgFD || wkg;
@@ -2543,6 +2621,17 @@
       var section = document.getElementById('result-section');
       section.innerHTML = html;
       section.style.display = 'block';
+      // the same printable report as History > Export PDF, for this calculation
+      var card = section.querySelector('.result-card');
+      if (card) {
+        var rb = document.createElement('button');
+        rb.type = 'button';
+        rb.className = 'result-report-btn';
+        rb.title = 'Open the report of this calculation (print or save as PDF)';
+        rb.innerHTML = '&#128065; View Report';
+        rb.onclick = viewLastReport;
+        card.appendChild(rb);
+      }
       section.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
       // Also update the inline result next to the buttons
@@ -2560,6 +2649,10 @@
     }
 
     // Dashboard charts from History: qty enquired (core weight, MT) per grade and per customer.
+    // grade colours of the light style (charts, printed report)
+    var LIGHT_GRADE_COLORS = { '23HP70D': '#0f9d8a', '23HP75D': '#22a556', '23HP80D': '#13a8d4', '23HP85D': '#2f6fde', '23HP90D': '#5b4fd8',
+      '23HP95D': '#9a45c9', '27HP100': '#d2408c', '30HP105': '#e0702a', '27CG120': '#d99a00', '30CG130': '#d64545' };
+
     function renderHistoryCharts() {
       var distEl = document.getElementById('dash-grade-dist');
       var custEl = document.getElementById('dash-cust-qty');
@@ -2567,9 +2660,7 @@
       var fmtMT = function (v) { return v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
       var wt = function (h) { var w = Number(h.coreWt); return isFinite(w) && w > 0 ? w : 0; };
 
-      // grade colours of the light style
-      var GC = { '23HP70D': '#0f9d8a', '23HP75D': '#22a556', '23HP80D': '#13a8d4', '23HP85D': '#2f6fde', '23HP90D': '#5b4fd8',
-        '23HP95D': '#9a45c9', '27HP100': '#d2408c', '30HP105': '#e0702a', '27CG120': '#d99a00', '30CG130': '#d64545' };
+      var GC = LIGHT_GRADE_COLORS;
       var stats = GRADES.map(function (g) {
         var rows = kryfsHistory.filter(function (h) { return h.grade === g.grade; });
         return { g: g, count: rows.length, mt: rows.reduce(function (s, h) { return s + wt(h); }, 0) / 1000 };
@@ -2654,19 +2745,69 @@
       filterHistory();
     }
 
+    // Customer filter: several customers can be ticked (the same customer is often saved
+    // under a short and a full name). Nothing ticked = all customers.
+    var histCustSelected = Object.create(null);
+    var histCustCounts = Object.create(null);
+
     function populateHistoryCustFilter() {
-      var sel = document.getElementById('history-filter-cust');
-      if (!sel) return;
-      var current = sel.value;
-      var set = {};
+      histCustCounts = Object.create(null);
       kryfsHistory.forEach(function(h) {
-        if (h.cust && h.cust !== '—') set[h.cust.trim()] = true;
+        if (h.cust && h.cust !== '—') { var n = h.cust.trim(); histCustCounts[n] = (histCustCounts[n] || 0) + 1; }
       });
-      var names = Object.keys(set).sort();
-      sel.innerHTML = '<option value="">All Customers</option>' +
-        names.map(function(n) { return '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>'; }).join('');
-      if (current && set[current]) sel.value = current;
+      Object.keys(histCustSelected).forEach(function(n) { if (!histCustCounts[n]) delete histCustSelected[n]; });
+      renderCustMenu();
     }
+
+    function renderCustMenu() {
+      var list = document.getElementById('cust-ms-list');
+      if (!list) return;
+      var find = (document.getElementById('cust-ms-find') || {}).value || '';
+      find = find.toLowerCase().trim();
+      var names = Object.keys(histCustCounts).sort(function(a, b) { return a.toLowerCase().localeCompare(b.toLowerCase()); })
+        .filter(function(n) { return !find || n.toLowerCase().indexOf(find) !== -1; });
+      list.innerHTML = names.length ? names.map(function(n) {
+        return '<label><input type="checkbox" data-cust="' + escapeHtml(n) + '"' + (histCustSelected[n] ? ' checked' : '') + ' onchange="toggleCustomerFilter(this)" />' +
+          '<span>' + escapeHtml(n) + '</span><span class="cnt">' + histCustCounts[n] + '</span></label>';
+      }).join('') : '<div class="cust-ms-empty">No customer found</div>';
+      var picked = Object.keys(histCustSelected);
+      var label = document.getElementById('cust-ms-label');
+      if (label) label.textContent = !picked.length ? 'All Customers' : (picked.length === 1 ? picked[0] : picked.length + ' customers');
+      var btn = document.getElementById('cust-ms-btn');
+      if (btn) { btn.classList.toggle('active', picked.length > 0); btn.title = picked.join(', '); }
+    }
+
+    function toggleCustMenu(ev) {
+      if (ev) ev.stopPropagation();
+      var box = document.getElementById('history-filter-cust');
+      if (!box) return;
+      var open = !box.classList.contains('open');
+      box.classList.toggle('open', open);
+      if (open) { renderCustMenu(); var f = document.getElementById('cust-ms-find'); if (f) f.focus(); }
+    }
+
+    function toggleCustomerFilter(cb) {
+      var n = cb.getAttribute('data-cust');
+      if (cb.checked) histCustSelected[n] = true; else delete histCustSelected[n];
+      filterHistory();
+    }
+
+    function tickShownCustomers() {
+      document.querySelectorAll('#cust-ms-list input[type=checkbox]').forEach(function(cb) { histCustSelected[cb.getAttribute('data-cust')] = true; });
+      filterHistory();
+    }
+
+    function clearCustomerFilter() {
+      histCustSelected = Object.create(null);
+      var f = document.getElementById('cust-ms-find');
+      if (f) f.value = '';
+      filterHistory();
+    }
+
+    document.addEventListener('click', function() {
+      var box = document.getElementById('history-filter-cust');
+      if (box) box.classList.remove('open');
+    });
 
     var lastFilteredHistory = [];
 
@@ -2687,7 +2828,7 @@
     function filterHistory() {
       populateHistoryCustFilter();
       var q = document.getElementById('history-search') ? document.getElementById('history-search').value.toLowerCase().trim() : '';
-      var custFilter = document.getElementById('history-filter-cust') ? document.getElementById('history-filter-cust').value : '';
+      var custPicked = Object.keys(histCustSelected).length > 0;
       var gradeFilter = document.getElementById('history-filter-grade') ? document.getElementById('history-filter-grade').value : '';
       var catFilter = (typeof currentCustCategory !== 'undefined') ? currentCustCategory : 'all';
       var tbody = document.getElementById('history-body');
@@ -2709,7 +2850,7 @@
           (h.cust && h.cust.toLowerCase().indexOf(q) !== -1) ||
           (h.user && h.user.toLowerCase().indexOf(q) !== -1) ||
           (h.grade && h.grade.toLowerCase().indexOf(q) !== -1);
-        var matchCust = !custFilter || (h.cust && h.cust.trim() === custFilter);
+        var matchCust = !custPicked || (h.cust && histCustSelected[h.cust.trim()] === true);
         var matchCat = catFilter === 'all' ||
                        (catFilter === 'export' && isExportCustomer(h.cust)) ||
                        (catFilter === 'domestic' && !isExportCustomer(h.cust));
@@ -2822,8 +2963,10 @@
         var wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'KRYFS_CRGO_History');
         XLSX.writeFile(wb, 'KRYFS_CRGO_History_' + new Date().toISOString().slice(0, 10) + '.xlsx');
+      } else if (checkedCbs.length === 1 && exportList.length === 1) {
+        exportRecordPDF(exportList[0]);
       } else {
-        exportPDF();
+        exportPDF(exportList);
       }
     }
 
@@ -3126,6 +3269,9 @@
       }
       if (name === 'admin') {
         loadAdminDashboard();
+      }
+      if (name === 'fields') {
+        loadFieldLabels();
       }
     }
 
@@ -3730,7 +3876,8 @@
 
     async function ocrRead(worker, img) {
       var res = await worker.recognize(img, {}, { blocks: true, text: false });
-      return KryfsExtract.tokensFromOcrBlocks(res.data.blocks, 30);
+      // all words with their confidence: the reader leaves unclear ones out unless a main value is missing
+      return KryfsExtract.tokensFromOcrBlocks(res.data.blocks);
     }
 
     function makeCanvas(w, h) {
@@ -3855,7 +4002,7 @@
         });
         if (words < 15) scanned.push(i);
       }
-      var opts = { customers: knownCustomerNames() };
+      var opts = { customers: knownCustomerNames(), fileName: file.name, extraLabels: extraLabelMap() };
       var result = KryfsExtract.extract(pages, opts);
       var ocrPages = 0;
       // Scanned pages (no text layer) are read by OCR until the three values are found
@@ -3907,7 +4054,7 @@
       canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
       showOCRStatus('Loading OCR engine...', 12);
       var tokens = await ocrCanvas(canvas, 'Image', 15, 95);
-      var result = KryfsExtract.extract([{ page: 1, source: 'ocr', tokens: tokens }], { customers: knownCustomerNames() });
+      var result = KryfsExtract.extract([{ page: 1, source: 'ocr', tokens: tokens }], { customers: knownCustomerNames(), fileName: file.name, extraLabels: extraLabelMap() });
       await finishImport(result, { file: file, kind: 'image', ocrPages: 1 });
     }
 
@@ -3920,7 +4067,7 @@
         var rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, blankrows: true }).slice(0, 2000);
         pages.push({ page: i + 1, source: 'text', tokens: KryfsExtract.tokensFromSheet(rows) });
       });
-      var result = KryfsExtract.extract(pages, { customers: knownCustomerNames() });
+      var result = KryfsExtract.extract(pages, { customers: knownCustomerNames(), fileName: file.name, extraLabels: extraLabelMap() });
       await finishImport(result, { file: file, kind: 'excel' });
     }
 
@@ -4063,7 +4210,7 @@
       if (limbsEl) {
         if (result.limbs) {
           limbsEl.value = String(result.limbs.value);
-          markImportField('f-limbs', 'check', 'From drawing: \u201c' + result.limbs.text + '\u201d \u2013 please check');
+          markImportField('f-limbs', 'check', (result.limbs.fromFile ? 'From the file name: \u201c' : 'From drawing: \u201c') + result.limbs.text + '\u201d \u2013 please check');
         } else {
           limbsEl.value = '3';
           markImportField('f-limbs', 'check', 'Not on the drawing \u2013 3-limb assumed, change if 5-limb');
@@ -4226,16 +4373,127 @@
       showToast('success', 'Excel exported: KRYFS_CRGO_Grade_History.xlsx');
     }
 
-    // EXPORT PDF (print)
-    function exportPDF() {
-      if (kryfsHistory.length === 0) { showToast('warning', 'No history to export.'); return; }
+    // ONE HISTORY RECORD AS A PRINTABLE REPORT (Save as PDF from the print dialog)
+    function exportRecordPDF(h) {
       var w = window.open('', '_blank');
-      var trs = kryfsHistory.map(function (h, i) {
+      if (!w) { showToast('warning', 'Allow pop-ups for this site to export the PDF.'); return; }
+      var num = function (v, d) { var n = Number(v); return isFinite(n) ? n.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }) : '\u2014'; };
+      var has = function (v) { return v !== null && v !== undefined && v !== '' && v !== '\u2014'; };
+      var wkg = Number(h.wkg);
+      var g = getGrade(wkg);
+      var gradeColor = LIGHT_GRADE_COLORS[h.grade] || '#d64545';
+      var limbs = h.limbs === 5 ? 5 : 3;
+      var freq = Number(h.freq) || 50;
+      var coreWt = Number(h.coreWt);
+      var bfUsed = Number(h.bf);
+      // show the BF breakdown only when today's tables give the BF that was saved
+      var parts = isFinite(coreWt) && coreWt > 0 ? getBFParts(coreWt, limbs) : null;
+      var showParts = parts && isFinite(bfUsed) && Math.abs(parts.bf - bfUsed) < 0.0006;
+      // only what was entered (or read from the drawing) is filled in; the rest stays blank
+      var fromDrawing = has(h.fileName);
+      var fluxTxt = has(h.flux) && isFinite(Number(h.flux)) ? num(h.flux, 4) + ' T (' + (h.isFluxCalculated ? 'calculated from V/T & core area' : (fromDrawing ? 'drawing' : 'entered')) + ')' : '';
+      var areaTxt = has(h.area) ? num(h.area, 1) + ' ' + (h.areaUnit === 'mm2' ? 'mm\u00b2' : 'cm\u00b2') : '';
+      var rows = [
+        ['Customer', has(h.cust) ? h.cust : ''],
+        ['Reference', has(h.ref) ? h.ref : ''],
+        ['Rating', has(h.rating) ? h.rating + ' kVA' : ''],
+        ['Input source', fromDrawing ? 'Drawing import' : 'Manual entry'],
+        ['Drawing file', fromDrawing ? h.fileName : ''],
+        ['No-load loss', num(h.nll, 1) + ' W'],
+        ['Frequency', freq + ' Hz'],
+        ['Core weight', num(coreWt, 2) + ' kg'],
+        ['Core construction', limbs + '-limb' + (limbs === 5 ? ' (standard BF \u00d71.10)' : '')],
+        ['Flux density', fluxTxt],
+        ['Volt per turn', has(h.vturn) ? num(h.vturn, 3) + ' V' : ''],
+        ['Net core area', areaTxt]
+      ];
+      if (showParts) {
+        rows.push(['BF \u2014 standard' + (limbs === 5 ? ' (\u00d71.10 5-limb)' : ''), num(parts.std, 4)]);
+        rows.push(['BF \u2014 customer actual', parts.cust !== null ? num(parts.cust, 4) : 'n/a (above 15,000 kg)']);
+        rows.push(['BF considered (highest)', num(bfUsed, 4)]);
+      } else {
+        rows.push(['Building factor (BF) used', num(bfUsed, 4)]);
+      }
+      rows.push(['W/kg @ 1.7T, 50 Hz (exact)', num(wkg, 4)]);
+      rows.push(['CRGO grade', h.grade + (g ? '  (band ' + g.min.toFixed(2) + ' \u2013 ' + g.max.toFixed(2) + ' W/kg)' : '')]);
+      var note = fromDrawing
+        ? 'Values were imported from the transformer drawing (' + h.fileName + ') and checked by the user before calculation.'
+        : 'Values were entered manually. Only the values entered are shown; fields left blank were not entered.';
+      var trs = rows.map(function (r, i) {
+        var last = i === rows.length - 1;
+        return '<tr' + (last ? ' class="hl"' : '') + '><td>' + escapeHtml(r[0]) + '</td><td>' + escapeHtml(r[1]) + '</td></tr>';
+      }).join('');
+      // logo embedded from the copy already shown in the app (works offline, no extra request)
+      var logoUrl = new URL('logo.png', location.href).href;
+      try {
+        var li = document.querySelector('img[src="logo.png"]');
+        if (li && li.complete && li.naturalWidth) {
+          var cv = document.createElement('canvas');
+          cv.width = li.naturalWidth; cv.height = li.naturalHeight;
+          cv.getContext('2d').drawImage(li, 0, 0);
+          logoUrl = cv.toDataURL('image/png');
+        }
+      } catch (e) { /* keep the file URL */ }
+      var user = has(h.user) ? h.user : '';
+      var calcAt = new Date(h.ts).toLocaleString('en-IN');
+      var histNo = kryfsHistory.length - kryfsHistory.indexOf(h);
+      var title = ('CRGO_Grade_' + (has(h.ref) ? h.ref : (has(h.cust) ? h.cust : 'result')) + '_' + h.grade).replace(/[^A-Za-z0-9\-_]+/g, '_');
+      var band = 'background:radial-gradient(circle at 10% 25%,rgba(242,140,28,.55),transparent 38%),radial-gradient(circle at 92% 80%,rgba(19,168,212,.55),transparent 40%),' +
+        'repeating-linear-gradient(135deg,rgba(255,255,255,.045) 0 2px,transparent 2px 13px),linear-gradient(115deg,#0a1c3a,#16325c 55%,#0d2950)';
+      w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + escapeHtml(title) + '</title>' +
+        '<style>@page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0}' +
+        'body{font-family:Helvetica,Arial,sans-serif;color:#1f2937;background:#d9dee7;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+        '.page{width:210mm;height:296mm;margin:0 auto;padding:8mm;background:#fff}' +
+        '.frame{position:relative;height:100%;border:2px solid #16325c;display:flex;flex-direction:column;overflow:hidden}' +
+        '.frame:before{content:"";position:absolute;inset:3px;border:.8px solid #c9a24c;pointer-events:none;z-index:2}' +
+        '.band{' + band + ';color:#fff}' +
+        '.top{height:25mm;display:flex;align-items:center;justify-content:space-between;padding:0 9mm}' +
+        '.chip{background:#fff;border-radius:8px;padding:5px 9px;box-shadow:0 2px 10px rgba(0,0,0,.25)}.chip img{height:40px;width:auto;display:block}' +
+        '.top .r{text-align:right}.top .k{font-size:10px;letter-spacing:2.6px;font-weight:700;opacity:.95}.top .d{font-size:10.5px;margin-top:5px;opacity:.85}' +
+        '.ttl{text-align:center;padding:16px 10mm 4px}.ttl h1{margin:0;font-size:27px;font-weight:800;color:#16325c;letter-spacing:.8px}' +
+        '.ttl .co{font-size:11.5px;font-weight:700;color:#13a8d4;letter-spacing:2.4px;margin-top:5px}' +
+        '.ttl .bar{width:70px;height:3px;margin:10px auto 0;border-radius:3px;background:linear-gradient(90deg,#f28c1c,#c9a24c)}' +
+        '.big{display:flex;justify-content:center;gap:14px;margin:14px 10mm 12px}' +
+        '.card{flex:1;max-width:80mm;border:1px solid #e3e8ef;border-radius:10px;padding:9px 14px;text-align:center;background:#fbfcfe}' +
+        '.card .l{font-size:10.5px;font-weight:700;color:#6b7280;letter-spacing:1px}.card .v{font-size:32px;font-weight:800;margin-top:2px}' +
+        '.body{padding:0 10mm}table{width:100%;border-collapse:collapse;font-size:12px}' +
+        'th{background:#16325c;color:#fff;text-align:left;padding:6px 10px;font-weight:700}' +
+        'td{padding:5px 10px;border:1px solid #e5e7eb;width:50%;height:23px}tr:nth-child(even) td{background:#f7f9fc}tr.hl td{font-weight:800;background:#eef3fa}' +
+        '.note{margin-top:10px;font-size:11px;line-height:1.5;background:#f5f8fc;border-left:3px solid #13a8d4;padding:6px 10px;color:#374151}' +
+        '.sig .dt{font-size:10.5px;color:#6b7280;margin-top:2px}' +
+        '.sig{display:flex;gap:40px;margin-top:40px}.sig>div{flex:1;border-top:1px solid #9ca3af;padding-top:5px;font-size:11.5px;color:#374151}' +
+        '.sig .n{font-weight:700;color:#16325c;margin-top:2px;min-height:14px}' +
+        '.grow{flex:1}.bot{height:11mm;display:flex;align-items:center;justify-content:space-between;padding:0 9mm;font-size:9.5px}' +
+        '@media screen{.page{margin:14px auto;box-shadow:0 6px 30px rgba(0,0,0,.25)}}@media print{body{background:#fff}}</style></head><body>' +
+        '<div class="page"><div class="frame">' +
+        '<div class="band top"><div class="chip"><img src="' + escapeHtml(logoUrl) + '" alt="KRYFS"></div>' +
+        '<div class="r"><div class="k">GRADE EVALUATION REPORT</div><div class="d">' + escapeHtml(new Date().toLocaleString('en-IN')) + '</div></div></div>' +
+        '<div class="ttl"><h1>CRGO GRADE ANALYSIS</h1><div class="co">KRYFS POWER COMPONENTS LTD</div><div class="bar"></div></div>' +
+        '<div class="big"><div class="card" style="border-top:3px solid ' + gradeColor + '"><div class="l">CRGO GRADE</div><div class="v" style="color:' + gradeColor + '">' + escapeHtml(h.grade) + '</div></div>' +
+        '<div class="card" style="border-top:3px solid #16325c"><div class="l">W/kg @ 1.7T, 50 Hz</div><div class="v" style="color:#16325c">' + (isFinite(wkg) ? wkg.toFixed(2) : '') + '</div></div></div>' +
+        '<div class="body"><table><thead><tr><th>Parameter</th><th>Value</th></tr></thead><tbody>' + trs + '</tbody></table>' +
+        '<div class="note">' + escapeHtml(note) + '</div>' +
+        '<div class="sig"><div>Prepared by<div class="n">' + escapeHtml(user) + '</div><div class="dt">Calculated on: ' + escapeHtml(calcAt) + '</div></div><div>Checked / Approved by<div class="n"></div></div></div></div>' +
+        '<div class="grow"></div>' +
+        '<div class="band bot"><span>W/kg @ 1.7T = NLL \u00f7 (core weight \u00d7 BF), converted to 1.7 T, 50 Hz</span><span>Computer-generated report \u00b7 History #' + histNo + '</span></div>' +
+        '</div></div>' +
+        '<script>window.onload=function(){window.print();}<\/script></body></html>');
+      w.document.close();
+    }
+
+    // EXPORT PDF (print)
+    function exportPDF(list) {
+      list = list || kryfsHistory;
+      if (list.length === 0) { showToast('warning', 'No history to export.'); return; }
+      var w = window.open('', '_blank');
+      if (!w) { showToast('warning', 'Allow pop-ups for this site to export the PDF.'); return; }
+      var trs = list.map(function (h) {
         var vturnVal = h.vturn ? h.vturn : '—';
         var areaVal = h.area ? h.area + ' ' + (h.areaUnit === 'mm2' ? 'mm²' : 'cm²') : '—';
         return '<tr>' +
-          '<td>' + (kryfsHistory.length - i) + '</td>' +
+          '<td>' + (kryfsHistory.length - kryfsHistory.indexOf(h)) + '</td>' +
           '<td>' + new Date(h.ts).toLocaleString('en-IN') + '</td>' +
+          '<td>' + escapeHtml(h.user || '—') + '</td>' +
           '<td>' + escapeHtml(h.cust || '—') + '</td>' +
           '<td>' + escapeHtml(h.ref) + '</td>' +
           '<td>' + (h.rating ? escapeHtml(h.rating) + ' KVA' : '—') + '</td>' +
@@ -4254,8 +4512,8 @@
         'table{width:100%;border-collapse:collapse;font-size:12px}th{background:#111827;color:#fff;padding:8px;text-align:left}' +
         'td{padding:7px 8px;border-bottom:1px solid #eee}tr:nth-child(even)td{background:#f9f9f9}</style></head><body>' +
         '<h1>KRYFS Grade Calculator of CRGO — History Report</h1>' +
-        '<p>Generated: ' + new Date().toLocaleString('en-IN') + ' &nbsp;|&nbsp; Total records: ' + kryfsHistory.length + ' &nbsp;|&nbsp; Formula: w/kg @ 1.7T = NLL / (Core Wt x BF)</p>' +
-        '<table><thead><tr><th>#</th><th>Date/Time</th><th>Customer</th><th>Reference</th><th>Rating (KVA)</th><th>Core Wt (kg)</th><th>NLL (W)</th><th>Flux (T)</th><th>V/T (V)</th><th>Core Area</th><th>BF</th><th>w/kg @1.7T</th><th>CRGO Grade</th></tr></thead>' +
+        '<p>Generated: ' + new Date().toLocaleString('en-IN') + ' &nbsp;|&nbsp; Total records: ' + list.length + ' &nbsp;|&nbsp; Formula: w/kg @ 1.7T = NLL / (Core Wt x BF)</p>' +
+        '<table><thead><tr><th>#</th><th>Date/Time</th><th>User</th><th>Customer</th><th>Reference</th><th>Rating (KVA)</th><th>Core Wt (kg)</th><th>NLL (W)</th><th>Flux (T)</th><th>V/T (V)</th><th>Core Area</th><th>BF</th><th>w/kg @1.7T</th><th>CRGO Grade</th></tr></thead>' +
         '<tbody>' + trs + '</tbody></table>' +
         '<script>window.onload=function(){window.print();}<\/script></body></html>');
       w.document.close();
@@ -4433,6 +4691,7 @@
       var hs = document.getElementById('history-search');
       if (hs) hs.value = '';
       sessionExpiredShown = false;
+      loadFieldLabels();
       if (user && user.role !== 'limited') {
         flushPendingSync().then(loadServerHistory);
       } else {
@@ -4717,7 +4976,116 @@
       }
     }
 
+    // ── DRAWING FIELD NAMES (extra names an admin adds for the import) ──────
+    var fieldLabels = [];
+    // Main name of each field and every name the import already reads for it (fixed, built in)
+    var FIELD_LABEL_INFO = {
+      cwt: ['Core weight', ['Core Weight', 'Core Wt', 'Core Used Weight', 'Total Core Weight', 'Core Weight in kg', 'Core Net Weight', 'Total Core Net Wt', 'Total Wt of Core', 'Total Weight of Core', 'Weight/Set', 'Wt/Set', 'Total Weight per Set', 'Weight Core', 'Total Weight', 'Total Core Mass', 'Net Weight', 'Net Wt', 'Net Mass', 'Total Wt', 'Total Built Weight', 'Mass', 'Active Iron', 'Active Iron Weight', 'Eisengewicht', 'Gross Weight']],
+      nll: ['No-load loss (NLL)', ['No Load Loss', 'No-Load Losses', 'NLL', 'N.L.L.', 'NL Loss (Guar)', 'Guaranteed Loss', 'Guaranteed No Load Loss', 'Gtd. Loss', 'Gtd. NLL', 'Po (kW)', 'Iron Loss', 'Core Loss', 'Max. Core Loss', 'Build Core Loss', 'NL Loss (Calc)', 'Calculated Loss', 'Watt Loss at 1.7 T = \u2026 W', 'Leerlaufverlust']],
+      flux: ['Flux density', ['Flux Density', 'Design Flux Density', 'Working Flux Density', 'Max. Flux Density', 'Nominal Flux Density', 'Induction', 'Induktion', 'Operating Flux', 'Operating Flux Density', 'FD', 'F.D.', 'Bm', 'B max', 'B = 1.7 T', 'Loss @ 1.7 T', 'a number with Tesla']],
+      freq: ['Frequency', ['Frequency', 'Freq.', 'Frequenz', '50 Hz / 60 Hz anywhere']],
+      rating: ['Rating (kVA)', ['Rating', 'Rating in kVA', 'Power', 'kVA', 'Capacity', 'Leistung', '400 KVA / 10 MVA anywhere']],
+      vturn: ['Volts / Turn', ['Volts/Turn', 'Volt per Turn', 'V/Turn', 'E.T.', 'Uw [V/Wdg]']],
+      area: ['Net core area', ['Net Area', 'Net Core Area', 'Net Sectional Area', 'Net Section', 'Net C/S', 'Net C/S Area', 'A net', 'Ai', 'Ac', 'Cross Section', 'Core Cross Sectional Area', 'Magnetic Area', 'Agl']]
+    };
+
+    // adding a name: admin and full licence; removing: admin only
+    function canAddFieldLabels() { return !LOCAL_MODE && !!currentUser && (currentUser.role === 'admin' || currentUser.role === 'full'); }
+    function canRemoveFieldLabels() { return !LOCAL_MODE && !!currentUser && currentUser.role === 'admin'; }
+
+    function extraLabelMap() {
+      var m = {};
+      fieldLabels.forEach(function (l) { (m[l.field] = m[l.field] || []).push(l.label); });
+      return m;
+    }
+
+    async function loadFieldLabels() {
+      var token = getAuthToken();
+      if (LOCAL_MODE || !token) { renderFieldLabels(); return; }
+      try {
+        var r = await fetch('/api/labels', { cache: 'no-store', headers: { 'Authorization': 'Bearer ' + token } });
+        if (r.ok) {
+          var d = await r.json();
+          fieldLabels = Array.isArray(d.labels) ? d.labels : [];
+        }
+      } catch (e) { /* offline: the built-in names still work */ }
+      // the fields and their names are always shown, even when the server list is not available
+      renderFieldLabels();
+    }
+
+    document.addEventListener('DOMContentLoaded', function () { renderFieldLabels(); });
+
+    function renderFieldLabels() {
+      var box = document.getElementById('fl-list');
+      if (!box) return;
+      var form = document.getElementById('fl-form');
+      var note = document.getElementById('fl-note');
+      var canAdd = canAddFieldLabels(), canRemove = canRemoveFieldLabels();
+      if (form) form.style.display = canAdd ? 'flex' : 'none';
+      if (note) {
+        note.style.display = canAdd ? 'none' : 'block';
+        note.textContent = LOCAL_MODE ? 'Adding names needs the company server; the names below are read here too.' : 'View only: ask an admin to add a new name.';
+      }
+      box.innerHTML = Object.keys(FIELD_LABEL_INFO).map(function (f) {
+        var mine = fieldLabels.filter(function (l) { return l.field === f; });
+        return '<div class="fl-row"><div class="fl-name">' + escapeHtml(FIELD_LABEL_INFO[f][0]) +
+          '<div class="fl-count">' + (FIELD_LABEL_INFO[f][1].length + mine.length) + ' names</div></div><div class="fl-chips">' +
+          FIELD_LABEL_INFO[f][1].map(function (n) { return '<span class="fl-chip fixed" title="Built in">' + escapeHtml(n) + '</span>'; }).join('') +
+          mine.map(function (l) {
+            return '<span class="fl-chip' + (canRemove ? '' : ' mine') + '" title="Added in the app">' + escapeHtml(l.label) +
+              (canRemove ? '<button type="button" title="Remove" onclick="deleteFieldLabel(' + Number(l.id) + ')">&#10005;</button>' : '') + '</span>';
+          }).join('') +
+          '</div></div>';
+      }).join('');
+    }
+
+    async function addFieldLabel() {
+      var field = document.getElementById('fl-field').value;
+      var input = document.getElementById('fl-label');
+      var label = input.value.replace(/\s+/g, ' ').trim().replace(/[\s.:=\-]+$/, '');
+      if (label.length < 2 || label.length > 40 || !/[A-Za-z]/.test(label) || !/^[A-Za-z0-9 .,()\/#%&+:\-]+$/.test(label)) {
+        showToast('warning', 'Name: 2 - 40 characters, letters, digits and . , ( ) / # % & + : - only.');
+        return;
+      }
+      // never twice: a built-in name of any field, or a name already added
+      var builtIn = window.KryfsExtract ? Object.keys(FIELD_LABEL_INFO).find(function (f) { return KryfsExtract.knowsLabel(f, label); }) : null;
+      if (builtIn) { showToast('info', '\u201c' + label + '\u201d is already built in for ' + FIELD_LABEL_INFO[builtIn][0] + '.'); return; }
+      var same = fieldLabels.find(function (l) { return l.label.toLowerCase() === label.toLowerCase(); });
+      if (same) { showToast('info', '\u201c' + label + '\u201d is already added for ' + FIELD_LABEL_INFO[same.field][0] + '.'); return; }
+      try {
+        var r = await fetch('/api/labels', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getAuthToken() },
+          body: JSON.stringify({ field: field, label: label })
+        });
+        var d = await r.json().catch(function () { return {}; });
+        if (!r.ok) { showToast('error', d.error || ('Not saved (error ' + r.status + ')')); return; }
+        input.value = '';
+        showToast('success', '\u201c' + label + '\u201d added to ' + FIELD_LABEL_INFO[field][0] + '. The next import reads it.');
+        loadFieldLabels();
+      } catch (e) {
+        showToast('error', 'Server not reachable.');
+      }
+    }
+
+    async function deleteFieldLabel(id) {
+      var row = fieldLabels.find(function (l) { return l.id === id; });
+      if (!row || !confirm('Remove \u201c' + row.label + '\u201d from ' + FIELD_LABEL_INFO[row.field][0] + '?')) return;
+      try {
+        var r = await fetch('/api/admin/labels/delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getAuthToken() },
+          body: JSON.stringify({ id: id })
+        });
+        if (!r.ok) { var d = await r.json().catch(function () { return {}; }); showToast('error', d.error || 'Not removed'); return; }
+        loadFieldLabels();
+      } catch (e) {
+        showToast('error', 'Server not reachable.');
+      }
+    }
+
     async function loadAdminDashboard() {
+      loadFieldLabels();
       var token = getAuthToken();
       if (!token) return;
       try {

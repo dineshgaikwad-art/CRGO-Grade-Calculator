@@ -139,7 +139,7 @@
       labels: [
         [100, 'no[\\s.\\-]*load\\s+loss(?:es)?', true],
         [100, '\\bn\\.?\\s?l\\.?\\s?l\\b\\.?(?!\\s*oss)(?!\\s*\\(\\s*cal)', true],
-        [100, 'n\\s?l\\s?l?\\s?oss\\s*\\(\\s*guar\\w*\\s*\\)', true],
+        [100, 'n\\s?l\\s?l?\\s?oss\\s*\\(\\s*guar\\w*\\.?\\s*\\)', true],
         [100, 'guar\\w*\\.?\\s+(?:no\\s+load\\s+)?loss(?:es)?', true],
         [100, 'gtd\\.?\\s+(?:nll|loss(?:es)?)', true],
         [95, '\\bp\\s?o\\s*[\\[(]\\s*k?w\\s*[\\])]', true],
@@ -147,7 +147,7 @@
         [90, 'iron\\s+loss(?:es)?(?!\\s*(?:per|\\/))', true],
         [95, '(?:max(?:imum)?\\.?|build)\\s+core\\s+loss(?:es)?', true],
         [90, 'core\\s+loss(?:es)?(?!\\s*(?:per|\\/))', true],
-        [40, 'n\\s?l\\s?l?\\s?oss\\s*\\(\\s*calc\\w*\\s*\\)', false],
+        [40, 'n\\s?l\\s?l?\\s?oss\\s*\\(\\s*calc?\\w*\\.?\\s*\\)', false],
         [40, 'calculated\\s+(?:no\\s+load\\s+)?loss(?:es)?', false]
       ],
       reject: /(?:per\s+kg|w\s*\/\s*kg|watts?\s*\/\s*kg|watt\s+loss\s+per)/i
@@ -158,7 +158,7 @@
         [100, '(?:design(?:ed)?\\s+|working\\s+|maximum\\s+|max\\.?\\s+|nominal\\s+)?flux\\s+density', true],
         [95, 'indu[ck]tion', true],
         [95, 'operating\\s+flux(?:\\s+density)?', true],
-        [90, '\\bf\\.\\s?d\\.?|\\bfd\\.?(?=\\s*[\\-:=])', false],
+        [90, '\\bf\\.\\s?d\\.?|\\bfd\\.?(?=\\s*[\\-:=.]|\\s*\\d)', false],
         [85, '\\bb\\s?m(?:ax)?\\b', false],
         [70, '(?:^|[\\s,])b(?=\\s*[\\-=:]\\s*\\d\\.\\d+\\s*t)', false]
       ],
@@ -168,7 +168,7 @@
       min: 50, max: 60, unit: 'Hz',
       labels: [
         [100, 'frequen(?:cy|z)', true],
-        [100, '\\bfreq\\.?', false]
+        [100, '\\bfreq\\.?', true]
       ]
     },
     rating: {
@@ -206,17 +206,50 @@
     }
   };
 
+  function compileLabel(l) {
+    return {
+      prio: l[0],
+      re: new RegExp('(' + l[1] + ')' + FILL + NUM + UNIT, 'gi'),
+      label: new RegExp(l[1], 'gi'),
+      below: l[2]
+    };
+  }
   var compiled = {};
   Object.keys(FIELDS).forEach(function (f) {
-    compiled[f] = FIELDS[f].labels.map(function (l) {
-      return {
-        prio: l[0],
-        re: new RegExp('(' + l[1] + ')' + FILL + NUM + UNIT, 'gi'),
-        label: new RegExp(l[1], 'gi'),
-        below: l[2]
-      };
-    });
+    compiled[f] = FIELDS[f].labels.map(compileLabel);
   });
+
+  // Names added in the app by an admin ("Lamination Wt" = core weight). Taken as plain text:
+  // letters and digits as written, any run of spaces matches any spacing. Nothing else is special.
+  var MAX_EXTRA_LABEL = 40;
+  function extraLabelPattern(text) {
+    var t = String(text || '').replace(/\s+/g, ' ').trim().slice(0, MAX_EXTRA_LABEL);
+    if (t.length < 2 || !/[a-z]/i.test(t)) return null;
+    var body = t.split(' ').map(function (w) { return w.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&'); }).join('\\s+');
+    return (/^[a-z0-9]/i.test(t) ? '\\b' : '') + body + (/[a-z0-9]$/i.test(t) ? '(?![a-z0-9])' : '');
+  }
+  function compiledWith(extra) {
+    if (!extra || typeof extra !== 'object') return compiled;
+    var out = {};
+    Object.keys(compiled).forEach(function (f) {
+      var list = Array.isArray(extra[f]) ? extra[f].slice(0, 100) : [];
+      var more = [];
+      list.forEach(function (text) { var p = extraLabelPattern(text); if (p) more.push(compileLabel([95, p, true])); });
+      out[f] = compiled[f].concat(more);
+    });
+    return out;
+  }
+
+  // Is this name already understood for the field (built-in)? Used to avoid adding duplicates.
+  function knowsLabel(field, text) {
+    var t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!compiled[field] || !t) return false;
+    return compiled[field].some(function (L) {
+      L.label.lastIndex = 0;
+      var m = L.label.exec(t + ' : 1'); // some labels need a value after them ("FD : 1.6")
+      return !!m && m[0].trim().length >= t.replace(/[\s.:=\-]+$/, '').length;
+    });
+  }
 
   // ── VALUE CHECKS ──────────────────────────────────────────────────
   var LB_TO_KG = 0.45359237;
@@ -275,24 +308,32 @@
     (out[field] = out[field] || []).push(c);
   }
 
-  function findSameLine(lines, out) {
+  // Text in front of position `pos` that belongs to the same table cell: stops at a wide gap
+  // between two words, so a header of another column ("LEG", "YOKE") does not count.
+  function cellBefore(ln, pos) {
+    var i = tokenAt(ln, pos);
+    while (i > 0 && ln.toks[i].x0 - ln.toks[i - 1].x1 < ln.h * 2.5) i--;
+    return ln.text.slice(Math.max(ln.starts[i], pos - 25), pos);
+  }
+
+  function findSameLine(lines, out, comp) {
+    comp = comp || compiled;
     lines.forEach(function (ln, li) {
-      Object.keys(compiled).forEach(function (field) {
+      Object.keys(comp).forEach(function (field) {
         var F = FIELDS[field];
-        compiled[field].forEach(function (L) {
+        comp[field].forEach(function (L) {
           L.re.lastIndex = 0;
           var m;
           while ((m = L.re.exec(ln.text)) !== null) {
             var labelText = m[1];
-            var before = ln.text.slice(Math.max(0, m.index - 25), m.index);
-            var around = before + m[0];
+            var around = cellBefore(ln, m.index) + m[0];
             if (F.reject && F.reject.test(around)) continue;
             var unit = m[3] || '';
             if (!unitAllowed(field, unit)) continue;
             var raw = parseFor(field, m[2]);
             if (isNaN(raw)) continue;
             var val = convert(field, raw, unit, m[0]);
-            var cand = { value: val, prio: L.prio, page: ln.page, line: li, source: ln.source, how: 'same line', text: ln.text.slice(m.index, m.index + m[0].length).trim(), y: ln.yc };
+            var cand = { value: val, prio: L.prio, u: unit, page: ln.page, line: li, source: ln.source, how: 'same line', text: ln.text.slice(m.index, m.index + m[0].length).trim(), y: ln.yc };
             if (field === 'area') toCm2IfInches(cand, areaUnit(m[0] + ' ' + ln.text.slice(m.index + m[0].length, m.index + m[0].length + 8), val));
             pushCand(out, field, cand);
           }
@@ -334,14 +375,15 @@
   // Only used when the column under the label holds exactly one number before the next
   // text, so a step table (many numbers under a header) is never read this way.
   // A "net weight" column with many rows is read from the table's TOTAL row instead.
-  function findBelow(lines, out) {
+  function findBelow(lines, out, comp) {
+    comp = comp || compiled;
     var labelLines = lines.map(function (ln, li) { return { ln: ln, idx: li }; })
       .concat(headerCells(lines).map(function (c) { return { ln: c, idx: c.idx }; }));
     labelLines.forEach(function (entry) {
       var ln = entry.ln, li = entry.idx;
-      Object.keys(compiled).forEach(function (field) {
+      Object.keys(comp).forEach(function (field) {
         var F = FIELDS[field];
-        compiled[field].forEach(function (L) {
+        comp[field].forEach(function (L) {
           L.label.lastIndex = 0;
           var m;
           while ((m = L.label.exec(ln.text)) !== null) {
@@ -396,9 +438,34 @@
       var s = ln.text;
       var m;
       // "BUILD CORE LOSSES = 2140 watts maximum @ 1.7 T": flux at which the loss is given
-      var lossAt = /(?:loss(?:es)?|watts?)\b[^@]{0,40}@\s*(\d\.\d{1,4})\s*(?:t|tesla)\b/i.exec(s);
+      var lossAt = /(?:loss(?:es)?|watts?)\b[^@]{0,60}?(?:@|\bat)\s*(\d\.\d{1,4})\s*(?:t|tesla)\b/i.exec(s);
       if (lossAt && !/per\s+kg|w\s*\/\s*kg|watts?\s*\/\s*kg/i.test(s)) {
         pushCand(out, 'flux', { value: parseFloat(lossAt[1]), prio: 80, page: ln.page, line: li, source: ln.source, how: 'loss test point', text: lossAt[0].trim(), y: ln.yc });
+        // the loss itself: "... AT 1.7 T = 2407 W" on the same line
+        var after = s.slice(lossAt.index + lossAt[0].length);
+        var lv = /^\s*[=:]\s*(\d{2,6}(?:\.\d+)?)\s*(?:w|watts?)\b/i.exec(after);
+        if (lv) {
+          pushCand(out, 'nll', { value: parseFloat(lv[1]), prio: 85, page: ln.page, line: li, source: ln.source, how: 'loss at flux', text: (lossAt[0] + lv[0]).trim(), y: ln.yc });
+        } else if (/^\s*[=:]\s*$/.test(after)) {
+          // the value was printed a little lower, so it landed on a neighbouring line:
+          // a number followed by W, just right of the "=" and at about the same height
+          var endTok = ln.toks[ln.toks.length - 1];
+          for (var k = Math.max(0, li - 1); k <= Math.min(lines.length - 1, li + 1); k++) {
+            var nl = lines[k];
+            if (k === li || nl.page !== ln.page || Math.abs(nl.yc - ln.yc) > ln.h * 1.6) continue;
+            for (var q = 0; q < nl.toks.length; q++) {
+              var tk = nl.toks[q];
+              if (tk.x0 < endTok.x1 - ln.h || tk.x0 > endTok.x1 + ln.h * 15) continue;
+              var both = /^(\d{2,6}(?:\.\d+)?)\s*(w|watts?)$/i.exec(tk.t);
+              var next = nl.toks[q + 1];
+              var num = both ? both[1] : (/^\d{2,6}(?:\.\d+)?$/.test(tk.t) && next && /^(?:w|watts?)(?![a-z\/])/i.test(next.t) ? tk.t : null);
+              if (num) {
+                pushCand(out, 'nll', { value: parseFloat(num), prio: 85, page: ln.page, line: li, source: ln.source, how: 'loss at flux', text: lossAt[0].trim() + ' = ' + num + ' W', y: ln.yc });
+                k = lines.length; break;
+              }
+            }
+          }
+        }
       }
       // a number written with its Tesla unit, without a label
       var tes = /(?:^|\s)(\d\.\d{1,4})\s*tesla\b/i.exec(s);
@@ -483,8 +550,15 @@
     // 'ok' = clear label on digital text; 'check' = read by OCR, weak label, or a
     // different value with the same label strength exists
     var conflict = best.some(function (c) { return c.value !== chosen.value; }) && field !== 'cwt';
-    out.status = (chosen.prio >= 80 && chosen.source !== 'ocr' && !conflict) ? 'ok' : 'check';
+    // several "TOTAL WT" values (yoke, legs ... and the core): the one equal to the sum of the others
+    var parts = field === 'cwt' ? best.filter(function (c) { return c.value < chosen.value; }) : [];
+    var partSum = 0;
+    var seenPart = {};
+    parts.forEach(function (c) { if (!seenPart[c.value]) { seenPart[c.value] = true; partSum += c.value; } });
+    var sumOk = parts.length >= 2 && Math.abs(partSum - chosen.value) <= chosen.value * 0.005;
+    out.status = ((chosen.prio >= 80 || sumOk) && chosen.source !== 'ocr' && !conflict) ? 'ok' : 'check';
     if (chosen.source === 'ocr') out.note = 'Read by OCR';
+    else if (sumOk) out.note = 'Equals the sum of the part weights';
     else if (chosen.prio < 80) out.note = 'Weak label';
     if (conflict) out.note = 'Drawing shows more than one value';
     return out;
@@ -508,22 +582,43 @@
     return null;
   }
 
+  // OCR words read with less confidence than this are left out of the normal search
+  var MIN_OCR_CONF = 30;
+
   function extract(pages, opts) {
     opts = opts || {};
     var lines = [];
+    var unclearLines = [];
     (pages || []).forEach(function (p) {
-      lines = lines.concat(buildLines(p.tokens || [], { page: p.page || 1, source: p.source || 'text' }));
+      var meta = { page: p.page || 1, source: p.source || 'text' };
+      var toks = p.tokens || [];
+      var sure = meta.source === 'ocr' ? toks.filter(function (t) { return typeof t.conf !== 'number' || t.conf >= MIN_OCR_CONF; }) : toks;
+      lines = lines.concat(buildLines(sure, meta));
+      if (sure.length < toks.length) unclearLines = unclearLines.concat(buildLines(toks, meta));
     });
     var cands = {};
     var info = {};
-    findSameLine(lines, cands);
-    findBelow(lines, cands);
+    var comp = compiledWith(opts.extraLabels);
+    findSameLine(lines, cands, comp);
+    findBelow(lines, cands, comp);
     findSpecial(lines, cands, info);
 
     var fields = {};
     ['cwt', 'nll', 'flux', 'freq', 'rating', 'vturn', 'area'].forEach(function (f) {
       fields[f] = pick(f, cands[f]);
     });
+    // A main value still missing on a scan: try the unclear OCR words too, but only a strong
+    // label with the unit written next to the number ("FD. -1.467T"). Always to be checked.
+    if (unclearLines.length && (!fields.cwt || !fields.nll || !fields.flux)) {
+      var more = {};
+      findSameLine(unclearLines, more, comp);
+      ['cwt', 'nll', 'flux'].forEach(function (f) {
+        if (fields[f]) return;
+        var list = (more[f] || []).filter(function (c) { return c.u && c.prio >= 90; });
+        var got = pick(f, list);
+        if (got) { got.status = 'check'; got.note = 'Unclear on the scan'; fields[f] = got; }
+      });
+    }
     // a weight and a loss are never the same number
     if (fields.nll && fields.cwt && fields.nll.value === fields.cwt.value) fields.nll = null;
 
@@ -540,6 +635,11 @@
 
     var cust = findCustomer(lines, opts.customers);
     var limbs = findLimbs(lines);
+    // not on the drawing: a file name like "CORE 5 LIMB.pdf" still tells it (to be checked)
+    if (!limbs && opts.fileName) {
+      var byName = findLimbs([{ text: String(opts.fileName).replace(/[_]+/g, ' ').slice(0, 200), page: null }]);
+      if (byName) limbs = { value: byName.value, text: String(opts.fileName).slice(0, 80), page: null, fromFile: true };
+    }
 
     // Do the three values fit together? Specific loss of CRGO is roughly 0.5 - 2.2 W/kg.
     var warnings = [];
@@ -627,7 +727,9 @@
     parseNumber: parseNumber,
     tokensFromPdfItems: tokensFromPdfItems,
     tokensFromOcrBlocks: tokensFromOcrBlocks,
-    tokensFromSheet: tokensFromSheet
+    tokensFromSheet: tokensFromSheet,
+    knowsLabel: knowsLabel,
+    fields: Object.keys(FIELDS)
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.KryfsExtract = api;

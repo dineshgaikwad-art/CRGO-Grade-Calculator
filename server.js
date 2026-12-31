@@ -549,6 +549,30 @@ if (!calcCols.includes('ts')) db.exec("ALTER TABLE calculations ADD COLUMN ts TE
 if (!calcCols.includes('limbs')) db.exec("ALTER TABLE calculations ADD COLUMN limbs INTEGER DEFAULT 3");
 if (!calcCols.includes('flux')) db.exec("ALTER TABLE calculations ADD COLUMN flux TEXT");
 
+// Extra names for the drawing fields, added by an admin ("Lamination Wt" = core weight)
+db.exec(`
+  CREATE TABLE IF NOT EXISTS field_labels (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    field TEXT NOT NULL,
+    label TEXT NOT NULL,
+    created_by TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS field_labels_label ON field_labels (label COLLATE NOCASE);
+`);
+const LABEL_FIELDS = ['cwt', 'nll', 'flux', 'freq', 'rating', 'vturn', 'area'];
+const LABEL_FIELD_NAMES = { cwt: 'Core weight', nll: 'No-load loss', flux: 'Flux density', freq: 'Frequency', rating: 'Rating', vturn: 'Volts / Turn', area: 'Net core area' };
+const LABELS_PER_FIELD = 50;
+const extractor = require('./extractor.js'); // knows the built-in names
+// Letters, digits, spaces and a few signs used in drawing captions; 2 - 40 characters.
+// Anything else is refused (not silently removed). A trailing . : = - is dropped,
+// so "Lamination Wt." and "Lamination Wt" are the same name.
+function cleanLabel(value) {
+  const t = String(value == null ? '' : value).replace(/\s+/g, ' ').trim().replace(/[\s.:=\-]+$/, '');
+  if (t.length < 2 || t.length > 40 || !/[A-Za-z]/.test(t) || !/^[A-Za-z0-9 .,()\/#%&+:\-]+$/.test(t)) return '';
+  return t;
+}
+
 function audit(req, actor, action, target, details) {
   try {
     db.prepare('INSERT INTO audit_logs (actor_id, actor_email, action, target, details, ip_address, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
@@ -794,6 +818,57 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true });
     } catch (e) {
       return sendError(res, e, 'user toggle');
+    }
+  }
+
+  if (req.method === 'GET' && rawPath === '/api/labels') {
+    const user = getAuthUser(req);
+    if (!user) return sendJson(res, 401, { error: 'Unauthorized' });
+    const labels = db.prepare('SELECT id, field, label FROM field_labels ORDER BY field, label COLLATE NOCASE').all();
+    return sendJson(res, 200, { labels });
+  }
+
+  if (req.method === 'POST' && rawPath === '/api/labels') {
+    // adding a name: admin and full licence (limited users only view)
+    const admin = getAuthUser(req);
+    if (!admin) return sendJson(res, 401, { error: 'Unauthorized' });
+    if (admin.role !== 'admin' && admin.role !== 'full') return sendJson(res, 403, { error: 'Your licence can only view the names' });
+    try {
+      const body = await readJsonBody(req);
+      const field = String(body.field || '');
+      if (!LABEL_FIELDS.includes(field)) return sendJson(res, 400, { error: 'Unknown field' });
+      const label = cleanLabel(body.label);
+      if (!label) return sendJson(res, 400, { error: 'Name: 2 - 40 characters, letters, digits and . , ( ) / # % & + : - only' });
+      // never twice: not a built-in name of any field, not already added (to any field)
+      const builtIn = LABEL_FIELDS.find(f => extractor.knowsLabel(f, label));
+      if (builtIn) return sendJson(res, 409, { error: '"' + label + '" is already built in for ' + LABEL_FIELD_NAMES[builtIn] });
+      const same = db.prepare('SELECT field FROM field_labels WHERE label = ? COLLATE NOCASE').get(label);
+      if (same) return sendJson(res, 409, { error: '"' + label + '" is already added for ' + (LABEL_FIELD_NAMES[same.field] || same.field) });
+      const count = db.prepare('SELECT COUNT(*) AS n FROM field_labels WHERE field = ?').get(field).n;
+      if (count >= LABELS_PER_FIELD) return sendJson(res, 400, { error: 'Up to ' + LABELS_PER_FIELD + ' names per field' });
+      const r = db.prepare('INSERT INTO field_labels (field, label, created_by, created_at) VALUES (?, ?, ?, ?)')
+        .run(field, label, admin.email, new Date().toISOString());
+      audit(req, admin, 'label_add', field, label);
+      return sendJson(res, 201, { ok: true, id: Number(r.lastInsertRowid) });
+    } catch (e) {
+      return sendError(res, e, 'label add');
+    }
+  }
+
+  if (req.method === 'POST' && rawPath === '/api/admin/labels/delete') {
+    const admin = getAuthUser(req);
+    if (!admin || admin.role !== 'admin') return sendJson(res, 403, { error: 'Admin access required' });
+    try {
+      const { id } = await readJsonBody(req);
+      const lid = Number(id);
+      if (!Number.isInteger(lid) || lid <= 0) return sendJson(res, 400, { error: 'Name ID is required' });
+      const row = db.prepare('SELECT field, label FROM field_labels WHERE id = ?').get(lid);
+      if (!row) return sendJson(res, 404, { error: 'Not found' });
+      db.prepare('DELETE FROM field_labels WHERE id = ?').run(lid);
+      audit(req, admin, 'label_delete', row.field, row.label);
+      return sendJson(res, 200, { ok: true });
+    } catch (e) {
+      return sendError(res, e, 'label delete');
     }
   }
 
